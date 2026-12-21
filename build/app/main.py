@@ -43,6 +43,49 @@ def create_vectorstore() -> Chroma:
     )
 
 
+def remove_repeated_headers_footers(docs: list[Document]) -> list[Document]:
+    """Remove recurring text found at the top or bottom of PDF pages."""
+    from collections import Counter, defaultdict
+    import math
+    import re
+
+    grouped: dict[str, list[Document]] = defaultdict(list)
+    for doc in docs:
+        grouped[doc.metadata.get("source_path", "unknown")].append(doc)
+
+    cleaned: list[Document] = []
+    for pages in grouped.values():
+        if len(pages) < 2:
+            cleaned.extend(pages)
+            continue
+
+        def signature(line: str) -> str:
+            line = re.sub(r"\\s+", " ", line).strip().lower()
+            return re.sub(r"\\d+", "#", line)
+
+        counts: Counter[str] = Counter()
+        for page in pages:
+            lines = page.page_content.splitlines()
+            nonempty = [i for i, line in enumerate(lines) if line.strip()]
+            boundary = nonempty[:3] + nonempty[-3:]
+            counts.update({signature(lines[i]) for i in boundary if signature(lines[i])})
+
+        threshold = max(2, math.ceil(len(pages) * 0.5))
+        repeated = {line for line, count in counts.items() if count >= threshold}
+
+        for page in pages:
+            lines = page.page_content.splitlines()
+            nonempty = [i for i, line in enumerate(lines) if line.strip()]
+            boundary = set(nonempty[:3] + nonempty[-3:])
+            page.page_content = "\\n".join(
+                line for i, line in enumerate(lines)
+                if not (i in boundary and signature(line) in repeated)
+            ).strip()
+            cleaned.append(page)
+
+    return cleaned
+
+
 def load_pdf_documents() -> list[Document]:
     docs: list[Document] = []
     for path in sorted(PDF_DIR.rglob("*.pdf")):
@@ -52,7 +95,7 @@ def load_pdf_documents() -> list[Document]:
                 docs.append(doc)
         except Exception as exc:
             print(f"Skipping {path}: {exc}", flush=True)
-    return docs
+    return remove_repeated_headers_footers(docs)
 
 
 def chunk_documents(docs: list[Document]) -> list[Document]:
