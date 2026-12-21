@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from langchain_community.document_loaders import PyPDFLoader
+import fitz
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings.fastembed import FastEmbedEmbeddings
 from langchain_chroma import Chroma
@@ -43,59 +43,37 @@ def create_vectorstore() -> Chroma:
     )
 
 
-def remove_repeated_headers_footers(docs: list[Document]) -> list[Document]:
-    """Remove recurring text found at the top or bottom of PDF pages."""
-    from collections import Counter, defaultdict
-    import math
-    import re
-
-    grouped: dict[str, list[Document]] = defaultdict(list)
-    for doc in docs:
-        grouped[doc.metadata.get("source_path", "unknown")].append(doc)
-
-    cleaned: list[Document] = []
-    for pages in grouped.values():
-        if len(pages) < 2:
-            cleaned.extend(pages)
-            continue
-
-        def signature(line: str) -> str:
-            line = re.sub(r"\\s+", " ", line).strip().lower()
-            return re.sub(r"\\d+", "#", line)
-
-        counts: Counter[str] = Counter()
-        for page in pages:
-            lines = page.page_content.splitlines()
-            nonempty = [i for i, line in enumerate(lines) if line.strip()]
-            boundary = nonempty[:3] + nonempty[-3:]
-            counts.update({signature(lines[i]) for i in boundary if signature(lines[i])})
-
-        threshold = max(2, math.ceil(len(pages) * 0.5))
-        repeated = {line for line, count in counts.items() if count >= threshold}
-
-        for page in pages:
-            lines = page.page_content.splitlines()
-            nonempty = [i for i, line in enumerate(lines) if line.strip()]
-            boundary = set(nonempty[:3] + nonempty[-3:])
-            page.page_content = "\\n".join(
-                line for i, line in enumerate(lines)
-                if not (i in boundary and signature(line) in repeated)
-            ).strip()
-            cleaned.append(page)
-
-    return cleaned
-
-
 def load_pdf_documents() -> list[Document]:
+    """Extract only the body area of each PDF page, excluding header/footer bands."""
     docs: list[Document] = []
+    header_margin = float(os.getenv("PDF_HEADER_MARGIN", "55"))
+    footer_margin = float(os.getenv("PDF_FOOTER_MARGIN", "40"))
+
     for path in sorted(PDF_DIR.rglob("*.pdf")):
         try:
-            for doc in PyPDFLoader(str(path)).load():
-                doc.metadata.update({"source_file": path.name, "source_path": str(path)})
-                docs.append(doc)
+            with fitz.open(path) as pdf:
+                for page_number, page in enumerate(pdf):
+                    page_rect = page.rect
+                    content_rect = fitz.Rect(
+                        page_rect.x0,
+                        page_rect.y0 + header_margin,
+                        page_rect.x1,
+                        page_rect.y1 - footer_margin
+                    )
+                    text = page.get_text("text", clip=content_rect, sort=True).strip()
+                    if not text:
+                        continue
+                    docs.append(Document(
+                        page_content=text,
+                        metadata={
+                            "source_file": path.name,
+                            "source_path": str(path),
+                            "page": page_number
+                        }
+                    ))
         except Exception as exc:
             print(f"Skipping {path}: {exc}", flush=True)
-    return remove_repeated_headers_footers(docs)
+    return docs
 
 
 def chunk_documents(docs: list[Document]) -> list[Document]:
