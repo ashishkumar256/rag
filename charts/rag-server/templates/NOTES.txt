@@ -1,0 +1,5 @@
+1. Create the Groq API key Secret before installing:
+   kubectl create secret generic rag-groq --from-literal=GROQ_API_KEY='<key>'
+2. Build and push the image from ./rag-server, then set image.repository and image.tag.
+3. Install with: helm upgrade --install runbooks-rag ./charts/rag-server
+4. Check the API: kubectl port-forward svc/runbooks-rag-rag-server 8000:8000
