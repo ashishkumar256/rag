@@ -66,6 +66,17 @@ spec:
           volumeMounts:
             - name: runbooks
               mountPath: /data
+        - name: runbooks-sync
+          image: {{ .Values.runbooks.image | quote }}
+          args:
+            - --repo={{ .Values.runbooks.repository }}
+            - --ref={{ .Values.runbooks.ref }}
+            - --root=/data
+            - --link=runbooks
+            - --period={{ .Values.runbooks.period }}
+          volumeMounts:
+            - name: runbooks
+              mountPath: /data
       initContainers:
         - name: wait-for-chroma
           image: busybox:1.36
