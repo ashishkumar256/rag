@@ -63,6 +63,19 @@ def index_runbooks() -> dict[str, Any]:
     global bm25, indexed_chunks, indexed_files, vectorstore
     docs = load_pdf_documents()
     if not docs:
+        if vectorstore is not None:
+            try:
+                vectorstore.delete_collection()
+            except Exception:
+                pass
+            vectorstore = Chroma(
+                collection_name=COLLECTION, embedding_function=embeddings,
+                host=CHROMA_HOST, port=CHROMA_PORT,
+                collection_metadata={"hnsw:space": "cosine"}
+            )
+        indexed_chunks = []
+        indexed_files = {}
+        bm25 = None
         return {"files": 0, "pages": 0, "chunks": 0, "message": f"No PDFs found under {PDF_DIR}"}
     chunks = chunk_documents(docs)
     vectorstore = Chroma(
