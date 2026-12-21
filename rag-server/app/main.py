@@ -2,6 +2,7 @@ import os
 import hashlib
 from pathlib import Path
 from contextlib import asynccontextmanager
+import asyncio
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
@@ -113,6 +114,19 @@ class AskResponse(BaseModel):
     sources: list[Source]
 
 
+async def periodic_indexing():
+    # git-sync updates the symlink atomically. Re-index when PDF contents change.
+    while True:
+        try:
+            current = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in PDF_DIR.rglob("*.pdf")}
+            if current and current != indexed_files:
+                print("Runbook change detected; rebuilding the index", flush=True)
+                index_runbooks()
+        except Exception as exc:
+            print(f"Periodic indexing failed: {exc}", flush=True)
+        await asyncio.sleep(300)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global vectorstore
@@ -121,12 +135,18 @@ async def lifespan(_: FastAPI):
         host=CHROMA_HOST, port=CHROMA_PORT,
         collection_metadata={"hnsw:space": "cosine"}
     )
+    # Wait for the git-sync sidecar to publish its first runbooks symlink.
+    for attempt in range(60):
+        if any(PDF_DIR.rglob("*.pdf")):
+            break
+        await asyncio.sleep(2)
     try:
-        if not indexed_chunks:
-            index_runbooks()
+        index_runbooks()
     except Exception as exc:
         print(f"Initial indexing deferred: {exc}", flush=True)
+    task = asyncio.create_task(periodic_indexing())
     yield
+    task.cancel()
 
 
 app = FastAPI(title="Runbook RAG API", version="1.0.0", lifespan=lifespan)
