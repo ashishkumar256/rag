@@ -74,6 +74,20 @@ spec:
             - --root=/data
             - --link=runbooks
             - --period={{ .Values.runbooks.period }}
+            - --depth=1
+          {{- if .Values.runbooks.existingSecret }}
+          env:
+            - name: GITSYNC_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.runbooks.existingSecret }}
+                  key: GITSYNC_USERNAME
+            - name: GITSYNC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.runbooks.existingSecret }}
+                  key: GITSYNC_PASSWORD
+          {{- end }}
           volumeMounts:
             - name: runbooks
               mountPath: /data
