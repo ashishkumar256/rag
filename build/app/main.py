@@ -1,4 +1,5 @@
 import os
+import chromadb
 import hashlib
 from pathlib import Path
 from contextlib import asynccontextmanager
@@ -31,6 +32,15 @@ bm25: BM25Retriever | None = None
 indexed_chunks: list[Document] = []
 indexed_files: dict[str, str] = {}
 embeddings = FastEmbedEmbeddings(model_name=EMBED_MODEL)
+
+def create_vectorstore() -> Chroma:
+    client = chromadb.HttpClient(host=CHROMA_HOST, port=CHROMA_PORT)
+    return Chroma(
+        client=client,
+        collection_name=COLLECTION,
+        embedding_function=embeddings,
+        collection_metadata={"hnsw:space": "cosine"}
+    )
 
 
 def load_pdf_documents() -> list[Document]:
@@ -68,28 +78,16 @@ def index_runbooks() -> dict[str, Any]:
                 vectorstore.delete_collection()
             except Exception:
                 pass
-            vectorstore = Chroma(
-                collection_name=COLLECTION, embedding_function=embeddings,
-                host=CHROMA_HOST, port=CHROMA_PORT,
-                collection_metadata={"hnsw:space": "cosine"}
-            )
+            vectorstore = create_vectorstore()
         indexed_chunks = []
         indexed_files = {}
         bm25 = None
         return {"files": 0, "pages": 0, "chunks": 0, "message": f"No PDFs found under {PDF_DIR}"}
     chunks = chunk_documents(docs)
-    vectorstore = Chroma(
-        collection_name=COLLECTION, embedding_function=embeddings,
-        host=CHROMA_HOST, port=CHROMA_PORT,
-        collection_metadata={"hnsw:space": "cosine"}
-    )
+    vectorstore = create_vectorstore()
     # Rebuild the collection to remove stale chunks when a PDF changes or disappears.
     vectorstore.delete_collection()
-    vectorstore = Chroma(
-        collection_name=COLLECTION, embedding_function=embeddings,
-        host=CHROMA_HOST, port=CHROMA_PORT,
-        collection_metadata={"hnsw:space": "cosine"}
-    )
+    vectorstore = create_vectorstore()
     ids = [d.metadata["chunk_id"] for d in chunks]
     vectorstore.add_documents(chunks, ids=ids)
     indexed_chunks = chunks
@@ -143,11 +141,7 @@ async def periodic_indexing():
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global vectorstore
-    vectorstore = Chroma(
-        collection_name=COLLECTION, embedding_function=embeddings,
-        host=CHROMA_HOST, port=CHROMA_PORT,
-        collection_metadata={"hnsw:space": "cosine"}
-    )
+    vectorstore = create_vectorstore()
     # Wait for the git-sync sidecar to publish its first runbooks symlink.
     for attempt in range(60):
         if any(PDF_DIR.rglob("*.pdf")):
