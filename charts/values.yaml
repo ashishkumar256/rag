@@ -20,6 +20,9 @@ ingress:
           pathType: Prefix
   tls: []
 
+credentials:
+  groqApiKey: ""
+
 groq:
   # Supply an existing Kubernetes Secret; never put the API key in values.yaml.
   existingSecret: rag-groq
