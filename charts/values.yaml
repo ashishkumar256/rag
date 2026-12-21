@@ -27,7 +27,7 @@ groq:
   # Supply an existing Kubernetes Secret; never put the API key in values.yaml.
   existingSecret: rag-groq
   secretKey: GROQ_API_KEY
-  model: llama-3.3-70b-versatile
+  model: openai/gpt-oss-120b
 
 runbooks:
   repository: https://github.com/ashishkumar256/rag.git
