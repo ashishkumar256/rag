@@ -47,8 +47,13 @@ spec:
             - name: GROQ_API_KEY
               valueFrom:
                 secretKeyRef:
+                  {{- if .Values.credentials.groqApiKey }}
+                  name: {{ include "rag-server.fullname" . }}-groq
+                  key: GROQ_API_KEY
+                  {{- else }}
                   name: {{ .Values.groq.existingSecret }}
                   key: {{ .Values.groq.secretKey }}
+                  {{- end }}
           readinessProbe:
             httpGet:
               path: /health
