@@ -209,7 +209,7 @@ def ask(request: AskRequest):
         )
         llm = ChatGroq(model=GROQ_MODEL, temperature=0)
         prompt = ChatPromptTemplate.from_messages([
-            ("system", "You are an SRE runbook assistant. Answer only from the supplied context. If the context does not contain the answer, say so. Cite supporting sources inline using [filename, page N]. Never invent commands, settings, or page references."),
+            ("system", "You are an SRE runbook assistant. Answer only from the supplied context. Keep answers concise and direct: usually 1–3 sentences or up to 4 short steps when a procedure is needed. Include only details needed to answer the question; avoid repetition, lengthy explanations, and unnecessary background. Preserve important technical details, commands, warnings, constraints, and inline source citations in the format [filename, page N]. If the context does not contain the answer, say so. Never invent commands, settings, or page references."),
             ("human", "Question: {question}\n\nRunbook context:\n{context}")
         ])
         answer = (prompt | llm).invoke({"question": request.question, "context": context}).content
