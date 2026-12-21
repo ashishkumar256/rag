@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rag-server
+description: RAG API for querying PDF runbooks with LangChain, Groq and ChromaDB
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
