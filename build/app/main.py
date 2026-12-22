@@ -26,7 +26,7 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "900"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 TOP_K = int(os.getenv("TOP_K", "5"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-PDF_EXTRACTION_MODE = os.getenv("PDF_EXTRACTION_MODE", "margin").strip().lower()
+PDF_PARSER = os.getenv("PDF_PARSER", "pymupdf4llm").strip().lower()
 
 vectorstore: Chroma | None = None
 bm25: BM25Retriever | None = None
@@ -45,25 +45,53 @@ def create_vectorstore() -> Chroma:
 
 
 def load_pdf_documents() -> list[Document]:
-    """Extract PDF pages using either fixed margins or layout-based furniture detection."""
-    if PDF_EXTRACTION_MODE not in {"margin", "layout"}:
+    """Extract PDF pages with the selected parser, preserving page-level source metadata."""
+    supported_parsers = {"pymupdf4llm", "docling", "pymupdf"}
+    if PDF_PARSER not in supported_parsers:
         raise ValueError(
-            f"Unsupported PDF_EXTRACTION_MODE={PDF_EXTRACTION_MODE!r}; use 'margin' or 'layout'"
+            f"Unsupported PDF_PARSER={PDF_PARSER!r}; use one of {sorted(supported_parsers)}"
         )
 
     docs: list[Document] = []
     header_margin = float(os.getenv("PDF_HEADER_MARGIN", "55"))
     footer_margin = float(os.getenv("PDF_FOOTER_MARGIN", "40"))
 
-    # Import only when layout extraction is selected.
-    if PDF_EXTRACTION_MODE == "layout":
-        import pymupdf4llm
+    pymupdf4llm = None
+    docling_converter = None
+    if PDF_PARSER == "pymupdf4llm":
+        # Import layout before pymupdf4llm to activate its layout-aware parser.
+        import pymupdf.layout  # noqa: F401
+        import pymupdf4llm as pymupdf4llm_module
+        pymupdf4llm = pymupdf4llm_module
+    elif PDF_PARSER == "docling":
+        from docling.document_converter import DocumentConverter
+        docling_converter = DocumentConverter()
 
     for path in sorted(PDF_DIR.rglob("*.pdf")):
         try:
-            with fitz.open(path) as pdf:
-                if PDF_EXTRACTION_MODE == "layout":
-                    # page_chunks=True keeps each page separate for accurate RAG citations.
+            if PDF_PARSER == "docling":
+                result = docling_converter.convert(path)
+                parsed_document = result.document
+                # Docling exports page-by-page; its Markdown export uses the
+                # document body and excludes page furniture such as headers/footers.
+                for page_number in sorted(parsed_document.pages):
+                    text = parsed_document.export_to_markdown(
+                        page_no=page_number,
+                        image_mode="placeholder"
+                    ).strip()
+                    if not text:
+                        continue
+                    docs.append(Document(
+                        page_content=text,
+                        metadata={
+                            "source_file": path.name,
+                            "source_path": str(path),
+                            "page": int(page_number) - 1
+                        }
+                    ))
+            elif PDF_PARSER == "pymupdf4llm":
+                with fitz.open(path) as pdf:
+                    # page_chunks=True keeps pages separate for accurate citations.
                     page_chunks = pymupdf4llm.to_text(
                         pdf, header=False, footer=False, page_chunks=True
                     )
@@ -83,7 +111,10 @@ def load_pdf_documents() -> list[Document]:
                                 "page": int(page_number) - 1
                             }
                         ))
-                else:
+            else:
+                # Basic PyMuPDF extraction with fixed margins retained as a
+                # lightweight fallback; it does not detect furniture natively.
+                with fitz.open(path) as pdf:
                     for page_number, page in enumerate(pdf):
                         page_rect = page.rect
                         content_rect = fitz.Rect(
@@ -104,7 +135,7 @@ def load_pdf_documents() -> list[Document]:
                             }
                         ))
         except Exception as exc:
-            print(f"Skipping {path}: {exc}", flush=True)
+            print(f"Skipping {path} with parser={PDF_PARSER}: {exc}", flush=True)
     return docs
 
 def chunk_documents(docs: list[Document]) -> list[Document]:
