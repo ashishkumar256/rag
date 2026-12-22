@@ -1,0 +1,103 @@
+"""Haystack implementation of the runbook RAG backend."""
+
+import hashlib
+from typing import Any
+
+import chromadb
+from fastembed import TextEmbedding
+from haystack import Document as HaystackDocument
+from haystack.components.generators.chat import OpenAIChatGenerator
+from haystack.dataclasses import ChatMessage
+from haystack.utils import Secret
+from haystack_integrations.components.embedders.fastembed import (
+    FastembedDocumentEmbedder,
+    FastembedTextEmbedder,
+)
+from haystack_integrations.components.retrievers.chroma import ChromaEmbeddingRetriever
+from haystack_integrations.document_stores.chroma import ChromaDocumentStore
+from rank_bm25 import BM25Okapi
+
+
+class RAGBackend:
+    def __init__(self, config: dict[str, Any]):
+        self.config = config
+        self.client = chromadb.HttpClient(
+            host=config["chroma_host"], port=config["chroma_port"]
+        )
+        self.store = self._create_store()
+        self.document_embedder = FastembedDocumentEmbedder(model=config["embedding_model"])
+        self.query_embedder = FastembedTextEmbedder(model=config["embedding_model"])
+        self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
+        self.bm25: BM25Okapi | None = None
+        self.documents: list[HaystackDocument] = []
+        self.generator = OpenAIChatGenerator(
+            api_key=Secret.from_env_var("GROQ_API_KEY"),
+            api_base_url="https://api.groq.com/openai/v1",
+            model=config["groq_model"],
+            generation_kwargs={"temperature": 0},
+        )
+
+    def _create_store(self) -> ChromaDocumentStore:
+        return ChromaDocumentStore(
+            host=self.config["chroma_host"],
+            port=self.config["chroma_port"],
+            collection_name=self.config["collection"],
+            distance_function="cosine",
+        )
+
+    def index_documents(self, documents: list[Any]) -> None:
+        try:
+            self.client.delete_collection(self.config["collection"])
+        except Exception:
+            pass
+        self.store = self._create_store()
+        self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
+        haystack_docs = [
+            HaystackDocument(
+                id=doc.metadata["chunk_id"],
+                content=doc.page_content,
+                meta=dict(doc.metadata),
+            )
+            for doc in documents
+        ]
+        if haystack_docs:
+            embedded = self.document_embedder.run(documents=haystack_docs)["documents"]
+            self.store.write_documents(embedded)
+        self.documents = haystack_docs
+        tokenized = [doc.content.lower().split() for doc in haystack_docs]
+        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+
+    def retrieve(self, question: str, top_k: int) -> list[HaystackDocument]:
+        query_embedding = self.query_embedder.run(text=question)["embedding"]
+        semantic = self.retriever.run(
+            query_embedding=query_embedding, top_k=max(top_k * 3, 15)
+        )["documents"]
+        keyword: list[HaystackDocument] = []
+        if self.bm25:
+            scores = self.bm25.get_scores(question.lower().split())
+            indexes = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+            keyword = [self.documents[i] for i in indexes[: max(top_k * 3, 15)]]
+        return _rrf([semantic, keyword], top_k)
+
+    def generate_answer(self, question: str, documents: list[HaystackDocument]) -> str:
+        context = "\\n\\n".join(
+            f"[{doc.meta.get('source_file')} page {int(doc.meta.get('page', 0)) + 1}]\\n{doc.content}"
+            for doc in documents
+        )
+        messages = [
+            ChatMessage.from_system(self.config["system_prompt"]),
+            ChatMessage.from_user(f"Question: {question}\\n\\nRunbook context:\\n{context}"),
+        ]
+        result = self.generator.run(messages=messages)
+        return result["replies"][0].text
+
+
+def _rrf(rankings: list[list[HaystackDocument]], top_k: int, rank_constant: int = 60) -> list[HaystackDocument]:
+    scores: dict[str, float] = {}
+    by_id: dict[str, HaystackDocument] = {}
+    for ranking in rankings:
+        for rank, doc in enumerate(ranking, start=1):
+            doc_id = doc.id or hashlib.sha256(doc.content.encode()).hexdigest()
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (rank_constant + rank)
+            by_id[doc_id] = doc
+    return [by_id[key] for key in sorted(scores, key=scores.get, reverse=True)[:top_k]]
