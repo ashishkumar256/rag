@@ -42,6 +42,12 @@ spec:
               value: {{ .Values.rag.chunkOverlap | quote }}
             - name: TOP_K
               value: {{ .Values.rag.topK | quote }}
+            - name: PDF_EXTRACTION_MODE
+              value: {{ .Values.rag.pdfExtractionMode | quote }}
+            - name: PDF_HEADER_MARGIN
+              value: {{ .Values.rag.pdfHeaderMargin | quote }}
+            - name: PDF_FOOTER_MARGIN
+              value: {{ .Values.rag.pdfFooterMargin | quote }}
             - name: GROQ_MODEL
               value: {{ .Values.groq.model | quote }}
             - name: GROQ_API_KEY
