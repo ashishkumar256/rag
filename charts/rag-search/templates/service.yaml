@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rag-search.fullname" . }}
+  labels:
+    {{- include "rag-search.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: search
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
