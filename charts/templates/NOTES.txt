@@ -1,5 +1,8 @@
-1. Create the Groq API key Secret before installing:
-   kubectl create secret generic rag-groq --from-literal=GROQ_API_KEY='<key>'
-2. Build and push the image from ./rag-server, then set image.repository and image.tag.
-3. Install with: helm upgrade --install runbooks-rag ./charts/rag-server
-4. Check the API: kubectl port-forward svc/runbooks-rag-rag-server 8000:8000
+1. Build and push the rag-store and rag-search images. The store image uses build/requirements.txt; the search image uses build/requirements-search.txt.
+2. Create the Groq API key Secret (or set credentials.groqApiKey during Helm installation).
+3. The public API is exposed by:
+   kubectl port-forward svc/{{ include "rag-server.fullname" . }}-search {{ .Values.service.port }}:{{ .Values.service.port }}
+4. Check both workloads:
+   kubectl get deployments,services -l app.kubernetes.io/instance={{ .Release.Name }}
+5. rag-store exposes its corpus endpoint only through the in-cluster Service:
+   http://{{ include "rag-server.fullname" . }}-store:{{ .Values.service.storePort }}/internal/corpus
