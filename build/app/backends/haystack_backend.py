@@ -4,6 +4,8 @@ import hashlib
 from typing import Any
 
 import chromadb
+from haystack_integrations.components.retrievers.qdrant import QdrantEmbeddingRetriever
+from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
 from haystack import Document as HaystackDocument
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage
@@ -22,7 +24,7 @@ class RAGBackend:
         self.config = config
         self.client = chromadb.HttpClient(
             host=config["chroma_host"], port=config["chroma_port"]
-        )
+        ) if config["vector_store"] == "chroma" else None
         self.store = self._create_store()
         self.document_embedder = FastembedDocumentEmbedder(model=config["embedding_model"])
         self.query_embedder = FastembedTextEmbedder(model=config["embedding_model"])
@@ -38,21 +40,41 @@ class RAGBackend:
             generation_kwargs={"temperature": 0},
         )
 
-    def _create_store(self) -> ChromaDocumentStore:
-        return ChromaDocumentStore(
-            host=self.config["chroma_host"],
-            port=self.config["chroma_port"],
-            collection_name=self.config["collection"],
-            distance_function="cosine",
+    def _create_store(self):
+        if self.config["vector_store"] == "chroma":
+            return ChromaDocumentStore(
+                host=self.config["chroma_host"],
+                port=self.config["chroma_port"],
+                collection_name=self.config["collection"],
+                distance_function="cosine",
+            )
+        return QdrantDocumentStore(
+            url=self.config["qdrant_url"],
+            index=self.config["qdrant_collection"],
+            embedding_dim=self.config["embedding_dim"],
+            recreate_index=False,
+            similarity="cosine",
+            wait_result_from_api=True,
         )
 
     def index_documents(self, documents: list[Any]) -> None:
-        try:
-            self.client.delete_collection(self.config["collection"])
-        except Exception:
-            pass
-        self.store = self._create_store()
-        self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
+        if self.config["vector_store"] == "chroma":
+            try:
+                self.client.delete_collection(self.config["collection"])
+            except Exception:
+                pass
+            self.store = self._create_store()
+            self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
+        else:
+            self.store = QdrantDocumentStore(
+                url=self.config["qdrant_url"],
+                index=self.config["qdrant_collection"],
+                embedding_dim=self.config["embedding_dim"],
+                recreate_index=True,
+                similarity="cosine",
+                wait_result_from_api=True,
+            )
+            self.retriever = QdrantEmbeddingRetriever(document_store=self.store)
         haystack_docs = [
             HaystackDocument(
                 id=doc.metadata["chunk_id"],
@@ -72,7 +94,7 @@ class RAGBackend:
         query_embedding = self.query_embedder.run(text=question)["embedding"]
         semantic = self.retriever.run(
             query_embedding=query_embedding, top_k=max(top_k * 3, 15)
-        )["documents"]
+        )["documents"] if self.store.count_documents() else []
         keyword: list[HaystackDocument] = []
         if self.bm25:
             scores = self.bm25.get_scores(question.lower().split())
