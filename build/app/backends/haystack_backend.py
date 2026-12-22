@@ -37,12 +37,7 @@ class RAGBackend:
         )
         self.bm25: BM25Okapi | None = None
         self.documents: list[HaystackDocument] = []
-        self.generator = OpenAIChatGenerator(
-            api_key=Secret.from_env_var("GROQ_API_KEY"),
-            api_base_url="https://api.groq.com/openai/v1",
-            model=config["groq_model"],
-            generation_kwargs={"temperature": 0},
-        )
+        self.generator = None
 
     def _create_store(self):
         if self.config["vector_store"] == "chroma":
@@ -128,6 +123,13 @@ class RAGBackend:
             ChatMessage.from_system(self.config["system_prompt"]),
             ChatMessage.from_user(f"Question: {question}\n\nRunbook context:\n{context}"),
         ]
+        if self.generator is None:
+            self.generator = OpenAIChatGenerator(
+                api_key=Secret.from_env_var("GROQ_API_KEY"),
+                api_base_url="https://api.groq.com/openai/v1",
+                model=self.config["groq_model"],
+                generation_kwargs={"temperature": 0},
+            )
         result = self.generator.run(messages=messages)
         return result["replies"][0].text
 
