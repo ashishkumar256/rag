@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: ghcr.io/ashishkumar256/rag-server
-  tag: "1.1.0"
+  tag: "1.2.0"
   pullPolicy: IfNotPresent
 
 service:
@@ -52,7 +52,6 @@ rag:
   pdfFooterMargin: 40
 
 chroma:
-  enabled: true
   image:
     repository: chromadb/chroma
     tag: "0.5.23"
@@ -78,7 +77,6 @@ tolerations: []
 affinity: {}
 
 qdrant:
-  enabled: false
   image:
     repository: qdrant/qdrant
     tag: v1.13.2
