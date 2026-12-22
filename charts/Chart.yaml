@@ -1,6 +1,6 @@
 apiVersion: v2
 name: rag-server
-description: RAG API for querying PDF runbooks with selectable LangChain Core or Haystack backends, Groq and ChromaDB
+description: RAG API for querying PDF runbooks with selectable LangChain Core or Haystack backends, Groq, ChromaDB and Qdrant
 type: application
 version: 0.1.0
-appVersion: "1.1.0"
+appVersion: "1.2.0"
