@@ -4,7 +4,6 @@ import hashlib
 from typing import Any
 
 import chromadb
-from qdrant_client import QdrantClient
 from qdrant_client.http.models import Distance
 from langchain_qdrant import QdrantVectorStore
 from fastembed import TextEmbedding
@@ -61,11 +60,10 @@ class RAGBackend:
                 ids = [doc.metadata["chunk_id"] for doc in documents]
                 self.vectorstore.add_documents(documents, ids=ids)
         elif documents:
-            client = QdrantClient(url=self.config["qdrant_url"])
             self.vectorstore = QdrantVectorStore.from_documents(
                 documents,
                 embedding=self.embeddings,
-                client=client,
+                url=self.config["qdrant_url"],
                 collection_name=self.config["qdrant_collection"],
                 force_recreate=True,
                 distance=Distance.COSINE,
