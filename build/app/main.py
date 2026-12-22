@@ -152,7 +152,7 @@ def chunk_documents(docs: list[Document]) -> list[Document]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
-        separators=["\\n## ", "\\n### ", "\\n", ". ", " ", ""],
+        separators=["\n## ", "\n### ", "\n", ". ", " ", ""],
     )
     chunks = splitter.split_documents(docs)
     for i, chunk in enumerate(chunks):
