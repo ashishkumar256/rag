@@ -16,7 +16,7 @@ Only rag-ingestion needs PDF parser dependencies. Both services must use the sam
 Build and push the ingestion image:
 
 ```bash
-docker build -f build/Dockerfile.ingestion \
+docker build -f build/ingestion/Dockerfile \
   -t ashishkumar256/rag-ingestion:7 ./build
 docker push ashishkumar256/rag-ingestion:7
 ```
@@ -24,12 +24,12 @@ docker push ashishkumar256/rag-ingestion:7
 Build and push the lighter search image:
 
 ```bash
-docker build -f build/Dockerfile.search \
+docker build -f build/search/Dockerfile \
   -t ashishkumar256/rag-search:7 ./build
 docker push ashishkumar256/rag-search:7
 ```
 
-The Dockerfiles use separate dependency manifests: `build/requirements-ingestion.txt` and `build/requirements-search.txt`. Search omits the PDF parsing stack and uses a smaller runtime OS package set.
+The Dockerfiles use separate dependency manifests: `build/ingestion/requirements.txt` and `build/search/requirements.txt`. Search omits the PDF parsing stack and uses a smaller runtime OS package set.
 
 ## Deploy independently with Helm
 
