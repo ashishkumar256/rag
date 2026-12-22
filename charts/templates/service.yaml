@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "rag-server.fullname" . }}
+  name: {{ include "rag-server.fullname" . }}-search
   labels:
     {{- include "rag-server.labels" . | nindent 4 }}
 spec:
