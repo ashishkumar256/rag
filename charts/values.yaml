@@ -39,6 +39,8 @@ runbooks:
 
 rag:
   framework: langchain-core # langchain-core or haystack
+  vectorStore: chroma # chroma or qdrant
+  embeddingDim: 384
   pdfDir: /data/runbooks
   collection: eks_runbooks
   embeddingModel: BAAI/bge-small-en-v1.5
@@ -50,6 +52,7 @@ rag:
   pdfFooterMargin: 40
 
 chroma:
+  enabled: true
   image:
     repository: chromadb/chroma
     tag: "0.5.23"
@@ -73,3 +76,16 @@ resources:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+qdrant:
+  enabled: false
+  image:
+    repository: qdrant/qdrant
+    tag: v1.13.2
+    pullPolicy: IfNotPresent
+  service:
+    httpPort: 6333
+    grpcPort: 6334
+  persistence:
+    size: 10Gi
+    storageClassName: ""
