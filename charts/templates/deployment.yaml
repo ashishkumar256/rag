@@ -45,9 +45,15 @@ spec:
             - name: PDF_PARSER
               value: {{ .Values.rag.pdfParser | quote }}
             - name: PDF_HEADER_MARGIN
-              value: {{ .Values.rag.pdfHeaderMargin | quote }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "rag-server.fullname" . }}-config
+                  key: PDF_HEADER_MARGIN
             - name: PDF_FOOTER_MARGIN
-              value: {{ .Values.rag.pdfFooterMargin | quote }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "rag-server.fullname" . }}-config
+                  key: PDF_FOOTER_MARGIN
             - name: GROQ_MODEL
               value: {{ .Values.groq.model | quote }}
             - name: GROQ_API_KEY
