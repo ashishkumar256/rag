@@ -100,3 +100,14 @@ helm upgrade --install runbooks-rag ./charts --set rag.framework=haystack
 ```
 
 Both implementations use the same FastEmbed model, Chroma collection, BM25 + reciprocal-rank fusion retrieval, Groq model, and API response format. Only the selected backend is imported at application startup.
+
+
+## Select the vector database
+
+Set `VECTOR_STORE=chroma` or `VECTOR_STORE=qdrant`. The Helm chart exposes this as `rag.vectorStore` and deploys only the selected database:
+
+```bash
+helm upgrade --install runbooks-rag ./charts --set rag.vectorStore=qdrant
+```
+
+Qdrant uses the configured collection and cosine distance. The default embedding dimension is 384 for `BAAI/bge-small-en-v1.5`; update `rag.embeddingDim` if you change to a model with a different vector size.
