@@ -1,0 +1,27 @@
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+
+# LangChain Core and standalone integrations (no langchain-community).
+langchain-core>=0.3.0,<2.0
+langchain-text-splitters>=0.3.3,<2.0
+langchain-chroma>=0.2.0,<2.0
+langchain-groq>=0.2.1,<2.0
+
+# Haystack and its Chroma / FastEmbed integrations.
+haystack-ai>=2.0,<3.0
+chroma-haystack
+qdrant-haystack
+langchain-qdrant
+qdrant-client
+fastembed-haystack
+
+# Shared vector database, embedding model and hybrid retrieval dependency.
+chromadb==0.5.23
+rank_bm25==0.2.2
+
+# PDF extraction.
+pypdf==5.1.0
+pymupdf==1.28.2
+pymupdf4llm[layout]==1.28.2
+docling==2.159.1
