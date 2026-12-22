@@ -1,4 +1,4 @@
-{{- if and .Values.chroma.enabled (eq .Values.rag.vectorStore "chroma") }}
+{{- if eq .Values.rag.vectorStore "chroma" }}
 apiVersion: v1
 kind: Service
 metadata:
