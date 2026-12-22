@@ -40,6 +40,7 @@ SYSTEM_PROMPT = (
 backend = None
 indexed_chunks: list[Document] = []
 indexed_files: dict[str, str] = {}
+corpus_digest: str | None = None
 
 
 def backend_config() -> dict[str, Any]:
@@ -231,10 +232,14 @@ async def periodic_indexing():
 
 
 def sync_corpus_from_store() -> None:
-    global indexed_chunks, indexed_files
+    global indexed_chunks, indexed_files, corpus_digest
     with urllib.request.urlopen(f"{STORE_API_URL}/internal/corpus", timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
     chunks = payload.get("chunks", [])
+    digest = hashlib.sha256(json.dumps(chunks, sort_keys=True).encode()).hexdigest()
+    if digest == corpus_digest:
+        return
+    corpus_digest = digest
     indexed_chunks = [
         Document(page_content=item["page_content"], metadata=item.get("metadata", {}))
         for item in chunks
