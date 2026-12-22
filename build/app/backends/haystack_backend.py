@@ -30,7 +30,11 @@ class RAGBackend:
         self.query_embedder = FastembedTextEmbedder(model=config["embedding_model"])
         self.document_embedder.warm_up()
         self.query_embedder.warm_up()
-        self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
+        self.retriever = (
+            ChromaEmbeddingRetriever(document_store=self.store)
+            if config["vector_store"] == "chroma"
+            else QdrantEmbeddingRetriever(document_store=self.store)
+        )
         self.bm25: BM25Okapi | None = None
         self.documents: list[HaystackDocument] = []
         self.generator = OpenAIChatGenerator(
