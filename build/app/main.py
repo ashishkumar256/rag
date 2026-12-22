@@ -1,6 +1,8 @@
 import os
 import hashlib
 import asyncio
+import json
+import urllib.request
 from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Any
@@ -11,6 +13,8 @@ from pydantic import BaseModel, Field
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
+SERVICE_ROLE = os.getenv("SERVICE_ROLE", "search").strip().lower()
+STORE_API_URL = os.getenv("STORE_API_URL", "http://rag-store:8000").rstrip("/")
 PDF_DIR = Path(os.getenv("PDF_DIR", "/data/runbooks"))
 CHROMA_HOST = os.getenv("CHROMA_HOST", "chroma")
 CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
@@ -90,6 +94,9 @@ def load_pdf_documents() -> list[Document]:
     elif PDF_PARSER == "docling":
         from docling.document_converter import DocumentConverter
         docling_converter = DocumentConverter()
+
+    if PDF_PARSER in {"pymupdf4llm", "pymupdf"}:
+        import fitz
 
     for path in sorted(PDF_DIR.rglob("*.pdf")):
         try:
@@ -171,6 +178,8 @@ def chunk_documents(docs: list[Document]) -> list[Document]:
 
 
 def index_runbooks() -> dict[str, Any]:
+    if SERVICE_ROLE != "store":
+        raise RuntimeError("Indexing is available only in the rag-store service")
     global indexed_chunks, indexed_files
     docs = load_pdf_documents()
     chunks = chunk_documents(docs)
@@ -221,30 +230,65 @@ async def periodic_indexing():
         await asyncio.sleep(300)
 
 
+def sync_corpus_from_store() -> None:
+    global indexed_chunks, indexed_files
+    with urllib.request.urlopen(f"{STORE_API_URL}/internal/corpus", timeout=30) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    chunks = payload.get("chunks", [])
+    indexed_chunks = [
+        Document(page_content=item["page_content"], metadata=item.get("metadata", {}))
+        for item in chunks
+    ]
+    indexed_files = {
+        doc.metadata.get("source_file", "unknown.pdf"): ""
+        for doc in indexed_chunks
+    }
+    backend.load_corpus(chunks)
+
+
+async def periodic_corpus_sync():
+    while True:
+        try:
+            await asyncio.to_thread(sync_corpus_from_store)
+        except Exception as exc:
+            print(f"Store corpus sync failed: {exc}", flush=True)
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global backend
+    if SERVICE_ROLE not in {"store", "search"}:
+        raise ValueError("SERVICE_ROLE must be 'store' or 'search'")
     backend = create_backend()
-    for _ in range(60):
-        if any(PDF_DIR.rglob("*.pdf")):
-            break
-        await asyncio.sleep(2)
-    try:
-        index_runbooks()
-    except Exception as exc:
-        print(f"Initial indexing deferred: {exc}", flush=True)
-    task = asyncio.create_task(periodic_indexing())
+    if SERVICE_ROLE == "store":
+        for _ in range(60):
+            if any(PDF_DIR.rglob("*.pdf")):
+                break
+            await asyncio.sleep(2)
+        try:
+            index_runbooks()
+        except Exception as exc:
+            print(f"Initial indexing deferred: {exc}", flush=True)
+        task = asyncio.create_task(periodic_indexing())
+    else:
+        try:
+            await asyncio.to_thread(sync_corpus_from_store)
+        except Exception as exc:
+            print(f"Initial corpus sync deferred: {exc}", flush=True)
+        task = asyncio.create_task(periodic_corpus_sync())
     yield
     task.cancel()
 
 
-app = FastAPI(title="Runbook RAG API", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title=f"Runbook RAG {SERVICE_ROLE.title()} Service", version="2.0.0", lifespan=lifespan)
 
 
 @app.get("/health")
 def health():
     return {
         "status": "ok",
+        "service": SERVICE_ROLE,
         "framework": RAG_FRAMEWORK,
         "vector_store": VECTOR_STORE,
         "pdf_dir": str(PDF_DIR),
@@ -252,8 +296,22 @@ def health():
     }
 
 
+@app.get("/internal/corpus")
+def corpus():
+    if SERVICE_ROLE != "store":
+        raise HTTPException(status_code=404, detail="Not found")
+    return {
+        "chunks": [
+            {"page_content": doc.page_content, "metadata": doc.metadata}
+            for doc in indexed_chunks
+        ]
+    }
+
+
 @app.post("/index")
 def index():
+    if SERVICE_ROLE != "store":
+        raise HTTPException(status_code=404, detail="Not found")
     try:
         return index_runbooks()
     except Exception as exc:
@@ -262,6 +320,8 @@ def index():
 
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
+    if SERVICE_ROLE != "search":
+        raise HTTPException(status_code=404, detail="Not found")
     if backend is None:
         raise HTTPException(status_code=503, detail="RAG backend is not ready")
     try:
