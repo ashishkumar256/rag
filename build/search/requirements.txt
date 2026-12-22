@@ -4,7 +4,6 @@ pydantic==2.10.3
 
 # LangChain Core and standalone integrations (no langchain-community).
 langchain-core>=0.3.0,<2.0
-langchain-text-splitters>=0.3.3,<2.0
 langchain-chroma>=0.2.0,<2.0
 langchain-groq>=0.2.1,<2.0
 
