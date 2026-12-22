@@ -1,10 +1,5 @@
 replicaCount: 1
 
-image:
-  repository: ghcr.io/ashishkumar256/rag-server
-  tag: "1.2.0"
-  pullPolicy: IfNotPresent
-
 storeImage:
   repository: ghcr.io/ashishkumar256/rag-store
   tag: "2.0.0"
