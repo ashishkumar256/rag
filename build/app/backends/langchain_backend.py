@@ -47,12 +47,16 @@ class RAGBackend:
                 embedding_function=self.embeddings,
                 collection_metadata={"hnsw:space": "cosine"},
             )
-        return QdrantVectorStore.from_existing_collection(
-            embedding=self.embeddings,
-            url=self.config["qdrant_url"],
-            collection_name=self.config["qdrant_collection"],
-            distance=Distance.COSINE,
-        )
+        try:
+            return QdrantVectorStore.from_existing_collection(
+                embedding=self.embeddings,
+                url=self.config["qdrant_url"],
+                collection_name=self.config["qdrant_collection"],
+                distance=Distance.COSINE,
+            )
+        except Exception as exc:
+            print(f"Qdrant collection is not ready yet: {exc}", flush=True)
+            return None
 
     def index_documents(self, documents: list[Document]) -> None:
         if self.config["vector_store"] == "chroma":
@@ -88,6 +92,8 @@ class RAGBackend:
         self.bm25 = BM25Okapi(tokenized) if tokenized else None
 
     def retrieve(self, question: str, top_k: int) -> list[Document]:
+        if self.vectorstore is None:
+            self.vectorstore = self._create_vectorstore()
         semantic = self.vectorstore.similarity_search(question, k=max(top_k * 3, 15)) if self.vectorstore else []
         keyword: list[Document] = []
         if self.bm25:
