@@ -7,7 +7,6 @@ from pathlib import Path
 from contextlib import asynccontextmanager
 from typing import Any
 
-import fitz
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from langchain_core.documents import Document
