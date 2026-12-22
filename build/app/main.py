@@ -22,6 +22,7 @@ TOP_K = int(os.getenv("TOP_K", "5"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 PDF_PARSER = os.getenv("PDF_PARSER", "pymupdf4llm").strip().lower()
 RAG_FRAMEWORK = os.getenv("RAG_FRAMEWORK", "langchain-core").strip().lower()
+VECTOR_STORE = os.getenv("VECTOR_STORE", "chroma").strip().lower()
 
 SYSTEM_PROMPT = (
     "Answer only from the supplied context. Keep answers concise and direct: "
@@ -41,7 +42,11 @@ indexed_files: dict[str, str] = {}
 def backend_config() -> dict[str, Any]:
     return {
         "embedding_model": EMBED_MODEL,
+        "vector_store": VECTOR_STORE,
         "chroma_host": CHROMA_HOST,
+        "qdrant_url": os.getenv("QDRANT_URL", "http://qdrant:6333"),
+        "qdrant_collection": os.getenv("QDRANT_COLLECTION", COLLECTION),
+        "embedding_dim": int(os.getenv("EMBEDDING_DIM", "384")),
         "chroma_port": CHROMA_PORT,
         "collection": COLLECTION,
         "groq_model": GROQ_MODEL,
@@ -59,6 +64,8 @@ def create_backend():
             f"Unsupported RAG_FRAMEWORK={RAG_FRAMEWORK!r}; "
             "use 'langchain-core' or 'haystack'"
         )
+    if VECTOR_STORE not in {"chroma", "qdrant"}:
+        raise ValueError(f"Unsupported VECTOR_STORE={VECTOR_STORE!r}; use chroma or qdrant")
     return RAGBackend(backend_config())
 
 
@@ -175,6 +182,7 @@ def index_runbooks() -> dict[str, Any]:
     }
     return {
         "framework": RAG_FRAMEWORK,
+        "vector_store": VECTOR_STORE,
         "files": len(indexed_files),
         "pages": len(docs),
         "chunks": len(chunks),
@@ -230,7 +238,7 @@ async def lifespan(_: FastAPI):
     task.cancel()
 
 
-app = FastAPI(title="Runbook RAG API", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="Runbook RAG API", version="1.2.0", lifespan=lifespan)
 
 
 @app.get("/health")
