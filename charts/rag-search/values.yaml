@@ -29,6 +29,8 @@ chroma:
 
 qdrant:
   url: http://rag-ingestion-qdrant:6333
+  host: rag-ingestion-qdrant
+  port: 6333
 
 groq:
   existingSecret: rag-groq
