@@ -70,7 +70,7 @@ class RAGBackend:
     def generate_answer(self, question: str, documents: list[Document]) -> str:
         prompt = ChatPromptTemplate.from_messages([
             ("system", self.config["system_prompt"]),
-            ("human", "Question: {question}\\n\\nRunbook context:\\n{context}"),
+            ("human", "Question: {question}\n\nRunbook context:\n{context}"),
         ])
         context = _format_context(documents)
         llm = ChatGroq(model=self.config["groq_model"], temperature=0)
@@ -90,7 +90,7 @@ def _rrf(rankings: list[list[Document]], top_k: int, rank_constant: int = 60) ->
 
 
 def _format_context(documents: list[Document]) -> str:
-    return "\\n\\n".join(
-        f"[{doc.metadata.get('source_file')} page {int(doc.metadata.get('page', 0)) + 1}]\\n{doc.page_content}"
+    return "\n\n".join(
+        f"[{doc.metadata.get('source_file')} page {int(doc.metadata.get('page', 0)) + 1}]\n{doc.page_content}"
         for doc in documents
     )
