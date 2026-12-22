@@ -23,7 +23,7 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ include "rag-server.fullname" $ }}
+                name: {{ include "rag-server.fullname" $ }}-search
                 port:
                   number: {{ $.Values.service.port }}
           {{- end }}
