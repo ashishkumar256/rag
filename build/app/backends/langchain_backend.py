@@ -82,6 +82,9 @@ class RAGBackend:
         self.documents = []
         self.bm25 = None
 
+    def refresh_vectorstore(self) -> None:
+        self.vectorstore = self._create_vectorstore()
+
     def load_corpus(self, items: list[dict[str, Any]]) -> None:
         """Load persisted chunk text from rag-store for BM25 retrieval."""
         self.documents = [
