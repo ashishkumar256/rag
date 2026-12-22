@@ -8,7 +8,7 @@ spec:
   type: {{ .Values.service.type }}
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/component: api
+    app.kubernetes.io/component: search
   ports:
     - name: http
       port: {{ .Values.service.port }}
