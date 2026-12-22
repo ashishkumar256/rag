@@ -1,24 +1,25 @@
 # Runbook RAG
 
-A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF runbooks. The application is split into two independently deployable services so the PDF parsing stack does not need to be installed in the search API image.
+A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF runbooks. The application is split into two independently deployable services with separate Helm charts and Docker images.
 
 ## Architecture
 
-- **rag-store** — git-sync, PDF parsing, chunking, document embeddings, and vector-store writes.
+- **rag-ingestion** — git-sync, PDF parsing, chunking, document embeddings, and vector-store writes.
 - **rag-search** — query embeddings, semantic retrieval, BM25 keyword retrieval, reciprocal-rank fusion, and Groq answer generation.
-- **Qdrant or ChromaDB** — shared persistent vector database.
-- **Internal corpus endpoint** — rag-store exposes indexed chunk text and metadata to rag-search. rag-search builds its in-memory BM25 index from this corpus and refreshes it periodically.
+- **ChromaDB or Qdrant** — shared persistent vector database. The ingestion chart provisions the selected database; the search chart connects to it.
+- **Internal corpus API** — rag-ingestion exposes indexed chunk text and metadata to rag-search. rag-search builds and refreshes its own BM25 index from this corpus.
 
-The store service is the only service that needs the PDF parser dependencies. The search image uses `requirements-search.txt`, which excludes Docling, PyMuPDF4LLM, PyMuPDF, and PyPDF.
+Only rag-ingestion needs the PDF parser dependencies. Both services must use the same framework, vector store, embedding model, embedding dimension, and collection.
 
-## Build images
+## Build and push images
 
-Build and push the store image with the full parser dependencies:
+Build and push the ingestion image with PDF parser dependencies:
 
 ```bash
 docker build -f build/Dockerfile \
-  -t ashishkumar256/rag-store:6 ./build
-docker push ashishkumar256/rag-store:6
+  --build-arg REQUIREMENTS_FILE=requirements.txt \
+  -t ashishkumar256/rag-ingestion:6 ./build
+docker push ashishkumar256/rag-ingestion:6
 ```
 
 Build and push the lighter search image without PDF parser dependencies:
@@ -30,37 +31,57 @@ docker build -f build/Dockerfile \
 docker push ashishkumar256/rag-search:6
 ```
 
-## Deploy with Helm
+## Deploy independently with Helm
 
-Example using Haystack, Qdrant, and Docling:
+Install ingestion first. This chart creates the internal ingestion Service and the selected vector database.
 
 ```bash
-helm upgrade --install rag ./charts \
+helm upgrade --install rag-ingestion ./charts/rag-ingestion \
   --namespace ai \
   --create-namespace \
-  --set credentials.groqApiKey="gsk_xyz" \
-  --set storeImage.repository=ashishkumar256/rag-store \
-  --set storeImage.tag=6 \
-  --set searchImage.repository=ashishkumar256/rag-search \
-  --set searchImage.tag=6 \
+  --set image.repository=ashishkumar256/rag-ingestion \
+  --set image.tag=6 \
   --set rag.framework=haystack \
   --set rag.vectorStore=qdrant \
   --set rag.pdfParser=docling
 ```
 
-The public API Service routes to rag-search. rag-store is exposed only through an internal ClusterIP Service for corpus synchronization. Git-sync runs alongside rag-store, not rag-search.
+Install the search API separately. Its values must match the ingestion chart's framework, vector store, embedding model, dimension, and collection.
+
+```bash
+helm upgrade --install rag-search ./charts/rag-search \
+  --namespace ai \
+  --set image.repository=ashishkumar256/rag-search \
+  --set image.tag=6 \
+  --set rag.framework=haystack \
+  --set rag.vectorStore=qdrant \
+  --set credentials.groqApiKey='gsk_xyz'
+```
+
+The default service names are:
+
+- Ingestion: `rag-ingestion.ai.svc.cluster.local:8000`
+- Qdrant: `rag-ingestion-qdrant.ai.svc.cluster.local:6333`
+- ChromaDB: `rag-ingestion-chroma.ai.svc.cluster.local:8000`
+- Search: `rag-search.ai.svc.cluster.local:8000`
+
+For ChromaDB, use `--set rag.vectorStore=chroma` on both installs. For Qdrant, use `--set rag.vectorStore=qdrant` on both installs.
+
+The search chart does not create or manage the vector database. The ingestion chart currently owns its StatefulSet and PVC templates; retain the PVCs when upgrading or uninstalling it. For production, consider managing the vector database with its own lifecycle or using an externally managed instance.
 
 ## API
 
-- `GET /health` — service role, selected framework, vector store, and readiness.
+- `GET /health` — service role, framework, vector store, and indexed chunk count.
 - `GET /documents` — indexed source documents.
 - `POST /ask` — query and answer endpoint on rag-search.
-- `POST /index` — manual re-index endpoint on rag-store.
-- `GET /internal/corpus` — internal chunk corpus endpoint used by rag-search.
+- `POST /index` — manual re-index endpoint on rag-ingestion.
+- `GET /internal/corpus` — internal corpus endpoint consumed by rag-search. Do not expose it through Ingress or a public LoadBalancer.
 
 Example query:
 
 ```bash
+kubectl -n ai port-forward svc/rag-search 8000:8000
+
 curl -X POST http://localhost:8000/ask \
   -H 'Content-Type: application/json' \
   -d '{"question":"How do I troubleshoot an EKS Gateway API deployment?","top_k":5}'
@@ -68,12 +89,16 @@ curl -X POST http://localhost:8000/ask \
 
 ## Configuration
 
-`rag.framework` supports `langchain-core` and `haystack`. `rag.vectorStore` supports `chroma` and `qdrant`. `rag.pdfParser` supports `docling`, `pymupdf4llm`, and `pymupdf`.
+`rag.framework` supports `langchain-core` and `haystack`. `rag.vectorStore` supports `chroma` and `qdrant`. The ingestion chart's `rag.pdfParser` supports `docling`, `pymupdf4llm`, and `pymupdf`.
 
-The default embedding model is `BAAI/bge-small-en-v1.5` with dimension 384. The store and search services must use the same embedding model and dimension.
+The default embedding model is `BAAI/bge-small-en-v1.5` with dimension 384. Keep the following settings identical in both charts:
+
+- `rag.framework`
+- `rag.vectorStore`
+- `rag.embeddingModel`
+- `rag.embeddingDim`
+- `rag.collection`
 
 ## Hybrid retrieval
 
-rag-store writes chunk text and metadata to the selected vector store. rag-search retrieves semantic matches from the vector store and keyword matches using BM25, then combines both rankings with reciprocal-rank fusion. The BM25 corpus is synchronized from rag-store, so it is not tied to a single rag-search process or an in-memory index created during ingestion. Each rag-search replica maintains its own refreshed BM25 copy.
-
-The internal corpus endpoint is intended for in-cluster service communication and should not be exposed through Ingress or a public LoadBalancer.
+rag-ingestion writes chunk text and metadata to the selected vector store. rag-search retrieves semantic matches from the vector store and keyword matches using BM25, then combines both rankings with reciprocal-rank fusion. The BM25 corpus is synchronized from rag-ingestion, so each rag-search replica can maintain its own refreshed lexical index.
