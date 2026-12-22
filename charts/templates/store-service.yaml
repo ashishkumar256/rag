@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rag-server.fullname" . }}-store
+  labels:
+    {{- include "rag-server.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: store
+  ports:
+    - name: http
+      port: {{ .Values.service.storePort }}
+      targetPort: http
