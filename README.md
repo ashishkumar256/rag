@@ -9,27 +9,27 @@ A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF
 - **ChromaDB or Qdrant** — shared persistent vector database. The ingestion chart provisions the selected database; the search chart connects to it.
 - **Internal corpus API** — rag-ingestion exposes indexed chunk text and metadata to rag-search. rag-search builds and refreshes its own BM25 index from this corpus.
 
-Only rag-ingestion needs the PDF parser dependencies. Both services must use the same framework, vector store, embedding model, embedding dimension, and collection.
+Only rag-ingestion needs PDF parser dependencies. Both services must use the same framework, vector store, embedding model, embedding dimension, and collection.
 
 ## Build and push images
 
-Build and push the ingestion image with PDF parser dependencies:
+Build and push the ingestion image:
 
 ```bash
-docker build -f build/Dockerfile \
-  --build-arg REQUIREMENTS_FILE=requirements.txt \
-  -t ashishkumar256/rag-ingestion:6 ./build
-docker push ashishkumar256/rag-ingestion:6
+docker build -f build/Dockerfile.ingestion \
+  -t ashishkumar256/rag-ingestion:7 ./build
+docker push ashishkumar256/rag-ingestion:7
 ```
 
-Build and push the lighter search image without PDF parser dependencies:
+Build and push the lighter search image:
 
 ```bash
-docker build -f build/Dockerfile \
-  --build-arg REQUIREMENTS_FILE=requirements-search.txt \
-  -t ashishkumar256/rag-search:6 ./build
-docker push ashishkumar256/rag-search:6
+docker build -f build/Dockerfile.search \
+  -t ashishkumar256/rag-search:7 ./build
+docker push ashishkumar256/rag-search:7
 ```
+
+The Dockerfiles use separate dependency manifests: `build/requirements-ingestion.txt` and `build/requirements-search.txt`. Search omits the PDF parsing stack and uses a smaller runtime OS package set.
 
 ## Deploy independently with Helm
 
@@ -40,7 +40,7 @@ helm upgrade --install rag-ingestion ./charts/rag-ingestion \
   --namespace ai \
   --create-namespace \
   --set image.repository=ashishkumar256/rag-ingestion \
-  --set image.tag=6 \
+  --set image.tag=7 \
   --set rag.framework=haystack \
   --set rag.vectorStore=qdrant \
   --set rag.pdfParser=docling
@@ -52,7 +52,7 @@ Install the search API separately. Its values must match the ingestion chart's f
 helm upgrade --install rag-search ./charts/rag-search \
   --namespace ai \
   --set image.repository=ashishkumar256/rag-search \
-  --set image.tag=6 \
+  --set image.tag=7 \
   --set rag.framework=haystack \
   --set rag.vectorStore=qdrant \
   --set credentials.groqApiKey='gsk_xyz'
@@ -103,7 +103,6 @@ The default embedding model is `BAAI/bge-small-en-v1.5` with dimension 384. Keep
 
 rag-ingestion writes chunk text and metadata to the selected vector store. rag-search retrieves semantic matches from the vector store and keyword matches using BM25, then combines both rankings with reciprocal-rank fusion. The BM25 corpus is synchronized from rag-ingestion, so each rag-search replica can maintain its own refreshed lexical index.
 
-
 ## Deploy both services with the umbrella chart
 
 The `rag-platform` chart installs `rag-ingestion` and `rag-search` as local chart dependencies. From the repository root, first package the dependencies:
@@ -126,4 +125,4 @@ helm upgrade --install rag-platform ./charts/rag-platform \
   --set rag-search.credentials.groqApiKey='YOUR_GROQ_API_KEY'
 ```
 
-Use the same framework, vector store, embedding model, embedding dimension, and collection in both subcharts. See [the umbrella chart README](charts/rag-platform/README.md) for image overrides and options to disable either dependency. You can continue installing the two service charts independently.
+Use matching framework, vector store, embedding model, dimension, and collection in both subcharts. See [the umbrella chart README](charts/rag-platform/README.md) for image overrides and options to disable either dependency. The two service charts can also be installed independently.
