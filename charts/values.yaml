@@ -44,6 +44,9 @@ rag:
   chunkSize: 900
   chunkOverlap: 150
   topK: 5
+  pdfExtractionMode: margin
+  pdfHeaderMargin: 55
+  pdfFooterMargin: 40
 
 chroma:
   image:
