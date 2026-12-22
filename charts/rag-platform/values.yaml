@@ -1,0 +1,42 @@
+# Enable or disable either service independently.
+rag-ingestion:
+  enabled: true
+  image:
+    repository: ashishkumar256/rag-ingestion
+    tag: "6"
+  rag:
+    framework: langchain-core
+    vectorStore: chroma
+    embeddingDim: 384
+    collection: eks_runbooks
+    embeddingModel: BAAI/bge-small-en-v1.5
+    pdfParser: pymupdf4llm
+
+rag-search:
+  enabled: true
+  image:
+    repository: ashishkumar256/rag-search
+    tag: "6"
+  ingestion:
+    serviceName: rag-ingestion
+    servicePort: 8000
+  rag:
+    framework: langchain-core
+    vectorStore: chroma
+    embeddingDim: 384
+    collection: eks_runbooks
+    embeddingModel: BAAI/bge-small-en-v1.5
+    topK: 5
+  chroma:
+    host: rag-ingestion-chroma
+    port: 8000
+  qdrant:
+    url: http://rag-ingestion-qdrant:6333
+    host: rag-ingestion-qdrant
+    port: 6333
+  groq:
+    existingSecret: rag-groq
+    secretKey: GROQ_API_KEY
+    model: openai/gpt-oss-120b
+  credentials:
+    groqApiKey: ""
