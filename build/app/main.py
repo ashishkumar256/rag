@@ -13,7 +13,7 @@ from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 SERVICE_ROLE = os.getenv("SERVICE_ROLE", "search").strip().lower()
-STORE_API_URL = os.getenv("STORE_API_URL", "http://rag-store:8000").rstrip("/")
+STORE_API_URL = os.getenv("STORE_API_URL", "http://rag-ingestion:8000").rstrip("/")
 PDF_DIR = Path(os.getenv("PDF_DIR", "/data/runbooks"))
 CHROMA_HOST = os.getenv("CHROMA_HOST", "chroma")
 CHROMA_PORT = int(os.getenv("CHROMA_PORT", "8000"))
