@@ -44,6 +44,7 @@ indexed_files: dict[str, str] = {}
 
 def backend_config() -> dict[str, Any]:
     return {
+        "service_role": SERVICE_ROLE,
         "embedding_model": EMBED_MODEL,
         "vector_store": VECTOR_STORE,
         "chroma_host": CHROMA_HOST,
@@ -285,6 +286,8 @@ app = FastAPI(title=f"Runbook RAG {SERVICE_ROLE.title()} Service", version="2.0.
 
 @app.get("/health")
 def health():
+    if SERVICE_ROLE == "search" and not indexed_chunks:
+        raise HTTPException(status_code=503, detail="Search corpus is not synchronized yet")
     return {
         "status": "ok",
         "service": SERVICE_ROLE,
