@@ -1,0 +1,96 @@
+"""LangChain Core implementation of the runbook RAG backend."""
+
+import hashlib
+from typing import Any
+
+import chromadb
+from fastembed import TextEmbedding
+from langchain_chroma import Chroma
+from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_groq import ChatGroq
+from rank_bm25 import BM25Okapi
+
+
+class FastEmbedAdapter(Embeddings):
+    """Expose FastEmbed through the LangChain Core Embeddings interface."""
+
+    def __init__(self, model_name: str):
+        self.model = TextEmbedding(model_name=model_name)
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [vector.tolist() for vector in self.model.embed(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
+
+
+class RAGBackend:
+    def __init__(self, config: dict[str, Any]):
+        self.config = config
+        self.embeddings = FastEmbedAdapter(config["embedding_model"])
+        self.client = chromadb.HttpClient(
+            host=config["chroma_host"], port=config["chroma_port"]
+        )
+        self.vectorstore = self._create_vectorstore()
+        self.bm25: BM25Okapi | None = None
+        self.documents: list[Document] = []
+
+    def _create_vectorstore(self) -> Chroma:
+        return Chroma(
+            client=self.client,
+            collection_name=self.config["collection"],
+            embedding_function=self.embeddings,
+            collection_metadata={"hnsw:space": "cosine"},
+        )
+
+    def index_documents(self, documents: list[Document]) -> None:
+        try:
+            self.vectorstore.delete_collection()
+        except Exception:
+            pass
+        self.vectorstore = self._create_vectorstore()
+        if documents:
+            ids = [doc.metadata["chunk_id"] for doc in documents]
+            self.vectorstore.add_documents(documents, ids=ids)
+        self.documents = documents
+        tokenized = [doc.page_content.lower().split() for doc in documents]
+        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+
+    def retrieve(self, question: str, top_k: int) -> list[Document]:
+        semantic = self.vectorstore.similarity_search(question, k=max(top_k * 3, 15))
+        keyword: list[Document] = []
+        if self.bm25:
+            scores = self.bm25.get_scores(question.lower().split())
+            indexes = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
+            keyword = [self.documents[i] for i in indexes[: max(top_k * 3, 15)]]
+        return _rrf([semantic, keyword], top_k)
+
+    def generate_answer(self, question: str, documents: list[Document]) -> str:
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", self.config["system_prompt"]),
+            ("human", "Question: {question}\\n\\nRunbook context:\\n{context}"),
+        ])
+        context = _format_context(documents)
+        llm = ChatGroq(model=self.config["groq_model"], temperature=0)
+        result = (prompt | llm).invoke({"question": question, "context": context})
+        return str(result.content)
+
+
+def _rrf(rankings: list[list[Document]], top_k: int, rank_constant: int = 60) -> list[Document]:
+    scores: dict[str, float] = {}
+    by_id: dict[str, Document] = {}
+    for ranking in rankings:
+        for rank, doc in enumerate(ranking, start=1):
+            doc_id = doc.metadata.get("chunk_id") or hashlib.sha256(doc.page_content.encode()).hexdigest()
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (rank_constant + rank)
+            by_id[doc_id] = doc
+    return [by_id[key] for key in sorted(scores, key=scores.get, reverse=True)[:top_k]]
+
+
+def _format_context(documents: list[Document]) -> str:
+    return "\\n\\n".join(
+        f"[{doc.metadata.get('source_file')} page {int(doc.metadata.get('page', 0)) + 1}]\\n{doc.page_content}"
+        for doc in documents
+    )
