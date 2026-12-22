@@ -1,0 +1,62 @@
+fullnameOverride: rag-search
+
+replicaCount: 1
+
+image:
+  repository: ashishkumar256/rag-search
+  tag: "6"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingestion:
+  serviceName: rag-ingestion
+  servicePort: 8000
+
+rag:
+  framework: langchain-core
+  vectorStore: chroma
+  embeddingDim: 384
+  collection: eks_runbooks
+  embeddingModel: BAAI/bge-small-en-v1.5
+  topK: 5
+
+chroma:
+  host: rag-ingestion-chroma
+  port: 8000
+
+qdrant:
+  url: http://rag-ingestion-qdrant:6333
+
+groq:
+  existingSecret: rag-groq
+  secretKey: GROQ_API_KEY
+  model: openai/gpt-oss-120b
+
+credentials:
+  groqApiKey: ""
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: rag.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
