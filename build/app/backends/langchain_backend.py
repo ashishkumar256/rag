@@ -47,7 +47,12 @@ class RAGBackend:
                 embedding_function=self.embeddings,
                 collection_metadata={"hnsw:space": "cosine"},
             )
-        return None
+        return QdrantVectorStore.from_existing_collection(
+            embedding=self.embeddings,
+            url=self.config["qdrant_url"],
+            collection_name=self.config["qdrant_collection"],
+            distance=Distance.COSINE,
+        )
 
     def index_documents(self, documents: list[Document]) -> None:
         if self.config["vector_store"] == "chroma":
