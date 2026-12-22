@@ -4,6 +4,9 @@ import hashlib
 from typing import Any
 
 import chromadb
+from qdrant_client import QdrantClient
+from qdrant_client.http.models import Distance
+from langchain_qdrant import QdrantVectorStore
 from fastembed import TextEmbedding
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
@@ -30,36 +33,51 @@ class RAGBackend:
     def __init__(self, config: dict[str, Any]):
         self.config = config
         self.embeddings = FastEmbedAdapter(config["embedding_model"])
-        self.client = chromadb.HttpClient(
-            host=config["chroma_host"], port=config["chroma_port"]
-        )
         self.vectorstore = self._create_vectorstore()
         self.bm25: BM25Okapi | None = None
         self.documents: list[Document] = []
 
-    def _create_vectorstore(self) -> Chroma:
-        return Chroma(
-            client=self.client,
-            collection_name=self.config["collection"],
-            embedding_function=self.embeddings,
-            collection_metadata={"hnsw:space": "cosine"},
-        )
+    def _create_vectorstore(self):
+        if self.config["vector_store"] == "chroma":
+            client = chromadb.HttpClient(
+                host=self.config["chroma_host"], port=self.config["chroma_port"]
+            )
+            return Chroma(
+                client=client,
+                collection_name=self.config["collection"],
+                embedding_function=self.embeddings,
+                collection_metadata={"hnsw:space": "cosine"},
+            )
+        return None
 
     def index_documents(self, documents: list[Document]) -> None:
-        try:
-            self.vectorstore.delete_collection()
-        except Exception:
-            pass
-        self.vectorstore = self._create_vectorstore()
-        if documents:
-            ids = [doc.metadata["chunk_id"] for doc in documents]
-            self.vectorstore.add_documents(documents, ids=ids)
+        if self.config["vector_store"] == "chroma":
+            try:
+                self.vectorstore.delete_collection()
+            except Exception:
+                pass
+            self.vectorstore = self._create_vectorstore()
+            if documents:
+                ids = [doc.metadata["chunk_id"] for doc in documents]
+                self.vectorstore.add_documents(documents, ids=ids)
+        elif documents:
+            client = QdrantClient(url=self.config["qdrant_url"])
+            self.vectorstore = QdrantVectorStore.from_documents(
+                documents,
+                embedding=self.embeddings,
+                client=client,
+                collection_name=self.config["qdrant_collection"],
+                force_recreate=True,
+                distance=Distance.COSINE,
+            )
+        else:
+            self.vectorstore = None
         self.documents = documents
         tokenized = [doc.page_content.lower().split() for doc in documents]
         self.bm25 = BM25Okapi(tokenized) if tokenized else None
 
     def retrieve(self, question: str, top_k: int) -> list[Document]:
-        semantic = self.vectorstore.similarity_search(question, k=max(top_k * 3, 15))
+        semantic = self.vectorstore.similarity_search(question, k=max(top_k * 3, 15)) if self.vectorstore else []
         keyword: list[Document] = []
         if self.bm25:
             scores = self.bm25.get_scores(question.lower().split())
