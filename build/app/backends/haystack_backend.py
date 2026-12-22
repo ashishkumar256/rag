@@ -4,7 +4,6 @@ import hashlib
 from typing import Any
 
 import chromadb
-from fastembed import TextEmbedding
 from haystack import Document as HaystackDocument
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage
@@ -80,13 +79,13 @@ class RAGBackend:
         return _rrf([semantic, keyword], top_k)
 
     def generate_answer(self, question: str, documents: list[HaystackDocument]) -> str:
-        context = "\\n\\n".join(
-            f"[{doc.meta.get('source_file')} page {int(doc.meta.get('page', 0)) + 1}]\\n{doc.content}"
+        context = "\n\n".join(
+            f"[{doc.meta.get('source_file')} page {int(doc.meta.get('page', 0)) + 1}]\n{doc.content}"
             for doc in documents
         )
         messages = [
             ChatMessage.from_system(self.config["system_prompt"]),
-            ChatMessage.from_user(f"Question: {question}\\n\\nRunbook context:\\n{context}"),
+            ChatMessage.from_user(f"Question: {question}\n\nRunbook context:\n{context}"),
         ]
         result = self.generator.run(messages=messages)
         return result["replies"][0].text
