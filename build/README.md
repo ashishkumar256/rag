@@ -89,3 +89,14 @@ See `charts/rag-server/values.yaml`. Do not commit the Groq API key to Git or pu
 - ChromaDB uses cosine distance. Retrieval uses ranking rather than presenting raw distances as similarity percentages.
 - BM25 is rebuilt in API memory during each indexing pass. Run one API replica for this initial deployment; multi-replica deployments should use a shared sparse index or a dedicated retrieval service.
 - The API currently returns source excerpts and references but does not expose raw Chroma scores.
+
+
+## Select the RAG framework
+
+Set `RAG_FRAMEWORK` to `langchain-core` (default) or `haystack`. The Helm chart exposes the same setting as `rag.framework`:
+
+```bash
+helm upgrade --install runbooks-rag ./charts --set rag.framework=haystack
+```
+
+Both implementations use the same FastEmbed model, Chroma collection, BM25 + reciprocal-rank fusion retrieval, Groq model, and API response format. Only the selected backend is imported at application startup.
