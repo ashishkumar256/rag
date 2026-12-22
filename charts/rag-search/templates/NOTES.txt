@@ -1,0 +1,11 @@
+rag-search is deployed.
+
+API Service:
+  kubectl port-forward svc/{{ include "rag-search.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+
+Ask a question:
+  curl -X POST http://localhost:{{ .Values.service.port }}/ask \
+    -H 'Content-Type: application/json' \
+    -d '{"question":"How do I troubleshoot an EKS issue?","top_k":5}'
+
+This chart does not install the vector database or rag-ingestion.
