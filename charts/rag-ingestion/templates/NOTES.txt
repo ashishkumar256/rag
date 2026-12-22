@@ -1,0 +1,10 @@
+rag-ingestion is deployed.
+
+Internal corpus endpoint:
+  http://{{ include "rag-ingestion.fullname" . }}:{{ .Values.service.port }}/internal/corpus
+
+Manual re-index:
+  kubectl port-forward svc/{{ include "rag-ingestion.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  curl -X POST http://localhost:{{ .Values.service.port }}/index
+
+The vector database is managed by this chart. Keep its PVCs when upgrading or uninstalling workloads.
