@@ -26,6 +26,8 @@ class RAGBackend:
         self.store = self._create_store()
         self.document_embedder = FastembedDocumentEmbedder(model=config["embedding_model"])
         self.query_embedder = FastembedTextEmbedder(model=config["embedding_model"])
+        self.document_embedder.warm_up()
+        self.query_embedder.warm_up()
         self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
         self.bm25: BM25Okapi | None = None
         self.documents: list[HaystackDocument] = []
