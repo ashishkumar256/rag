@@ -1,45 +1,41 @@
 # RAG application services
 
-The application source is shared, but it is deployed as two independent services with separate Docker images and Helm charts.
+The application source is shared, but it is deployed as two independent services with separate Dockerfiles, dependency manifests, images, and Helm charts.
 
 ## rag-ingestion
 
 - Runs the Git-sync sidecar and watches the runbook directory.
 - Parses PDFs using Docling, PyMuPDF4LLM, or PyMuPDF.
-- Splits pages into chunks and generates document embeddings.
-- Writes chunks and source metadata to ChromaDB or Qdrant.
+- Splits pages into chunks, generates document embeddings, and writes to ChromaDB or Qdrant.
 - Exposes `POST /index`, `GET /documents`, `GET /health`, and internal `GET /internal/corpus`.
-- Helm chart: `charts/rag-ingestion`.
+- Dockerfile: `Dockerfile.ingestion`.
+- Dependencies: `requirements-ingestion.txt`.
 
 ## rag-search
 
 - Does not mount or parse the PDF repository.
 - Loads indexed chunk text and metadata from rag-ingestion.
 - Builds and refreshes the BM25 keyword index in its own process.
-- Performs query embedding, semantic search, BM25 retrieval, and reciprocal-rank fusion.
-- Calls Groq to generate grounded answers.
+- Performs query embedding, semantic search, BM25 retrieval, reciprocal-rank fusion, and Groq answer generation.
 - Exposes `POST /ask`, `GET /documents`, and `GET /health`.
-- Helm chart: `charts/rag-search`.
+- Dockerfile: `Dockerfile.search`.
+- Dependencies: `requirements-search.txt`.
 
 Keep the ingestion Service private to the Kubernetes cluster. Do not expose `/internal/corpus` publicly.
 
 ## Build images
 
-Ingestion image (full dependencies, including PDF parsers):
+Run these commands from the repository root:
 
 ```bash
-docker build -f build/Dockerfile \
-  --build-arg REQUIREMENTS_FILE=requirements.txt \
+docker build -f build/Dockerfile.ingestion \
   -t rag-ingestion:local ./build
-```
 
-Search image (excludes PDF parser dependencies):
-
-```bash
-docker build -f build/Dockerfile \
-  --build-arg REQUIREMENTS_FILE=requirements-search.txt \
+docker build -f build/Dockerfile.search \
   -t rag-search:local ./build
 ```
+
+The search image excludes the PDF parser dependencies and unnecessary PDF-related runtime libraries. Both images use multi-stage builds and run as non-root UID 10001.
 
 ## Shared configuration
 
