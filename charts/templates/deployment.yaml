@@ -26,6 +26,8 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            - name: RAG_FRAMEWORK
+              value: {{ .Values.rag.framework | quote }}
             - name: PDF_DIR
               value: {{ .Values.rag.pdfDir | quote }}
             - name: CHROMA_HOST
