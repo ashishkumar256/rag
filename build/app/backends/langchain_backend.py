@@ -74,6 +74,15 @@ class RAGBackend:
         tokenized = [doc.page_content.lower().split() for doc in documents]
         self.bm25 = BM25Okapi(tokenized) if tokenized else None
 
+    def load_corpus(self, items: list[dict[str, Any]]) -> None:
+        """Load persisted chunk text from rag-store for BM25 retrieval."""
+        self.documents = [
+            Document(page_content=item["page_content"], metadata=item.get("metadata", {}))
+            for item in items
+        ]
+        tokenized = [doc.page_content.lower().split() for doc in self.documents]
+        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+
     def retrieve(self, question: str, top_k: int) -> list[Document]:
         semantic = self.vectorstore.similarity_search(question, k=max(top_k * 3, 15)) if self.vectorstore else []
         keyword: list[Document] = []
