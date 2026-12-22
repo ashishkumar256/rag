@@ -1,0 +1,68 @@
+fullnameOverride: rag-ingestion
+
+replicaCount: 1
+
+image:
+  repository: ashishkumar256/rag-ingestion
+  tag: "6"
+  pullPolicy: IfNotPresent
+
+service:
+  port: 8000
+
+runbooks:
+  repository: https://github.com/ashishkumar256/rag.git
+  ref: dev
+  period: 60s
+  image: registry.k8s.io/git-sync/git-sync:v4.2.3
+  existingSecret: ""
+
+rag:
+  framework: langchain-core
+  vectorStore: chroma
+  embeddingDim: 384
+  pdfDir: /data/runbooks
+  collection: eks_runbooks
+  embeddingModel: BAAI/bge-small-en-v1.5
+  chunkSize: 900
+  chunkOverlap: 150
+  pdfParser: pymupdf4llm
+  pdfHeaderMargin: 55
+  pdfFooterMargin: 40
+
+chroma:
+  image:
+    repository: chromadb/chroma
+    tag: "0.5.23"
+    pullPolicy: IfNotPresent
+  service:
+    port: 8000
+  persistence:
+    size: 10Gi
+    storageClassName: ""
+  resources: {}
+
+qdrant:
+  image:
+    repository: qdrant/qdrant
+    tag: v1.13.2
+    pullPolicy: IfNotPresent
+  service:
+    httpPort: 6333
+    grpcPort: 6334
+  persistence:
+    size: 10Gi
+    storageClassName: ""
+  resources: {}
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    cpu: "2"
+    memory: 3Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
