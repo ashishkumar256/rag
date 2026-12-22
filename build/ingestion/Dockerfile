@@ -5,7 +5,7 @@ RUN apt-get update \
     && python -m venv /opt/venv \
     && rm -rf /var/lib/apt/lists/*
 ENV PATH="/opt/venv/bin:$PATH"
-COPY build/ingestion/requirements.txt /tmp/requirements.txt
+COPY ingestion/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 FROM python:3.11-slim
@@ -16,7 +16,7 @@ RUN apt-get update \
     && useradd --uid 10001 --create-home appuser \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /opt/venv /opt/venv
-COPY --chown=10001:10001 build/app/ ./app/
+COPY --chown=10001:10001 app/ ./app/
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
