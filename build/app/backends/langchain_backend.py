@@ -75,9 +75,8 @@ class RAGBackend:
             )
         else:
             self.vectorstore = None
-        self.documents = documents
-        tokenized = [doc.page_content.lower().split() for doc in documents]
-        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+        self.documents = []
+        self.bm25 = None
 
     def load_corpus(self, items: list[dict[str, Any]]) -> None:
         """Load persisted chunk text from rag-store for BM25 retrieval."""
