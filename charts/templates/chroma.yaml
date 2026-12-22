@@ -1,3 +1,4 @@
+{{- if and .Values.chroma.enabled (eq .Values.rag.vectorStore "chroma") }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -60,3 +61,5 @@ spec:
         resources:
           requests:
             storage: {{ .Values.chroma.persistence.size }}
+
+{{- end }}
