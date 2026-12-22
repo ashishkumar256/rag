@@ -16,7 +16,8 @@ RUN apt-get update \
     && useradd --uid 10001 --create-home appuser \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /opt/venv /opt/venv
-COPY --chown=10001:10001 app/ ./app/
+COPY --chown=10001:10001 common/ ./common/
+COPY --chown=10001:10001 ingestion/app/ ./app/
 USER 10001
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
