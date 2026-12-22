@@ -1,10 +1,10 @@
 # RAG application services
 
-The application source is shared under `build/app/`. Ingestion and search have separate Dockerfiles, dependency manifests, images, and Helm charts.
+The application source is shared under `app/`. Each service has its own Dockerfile and dependency manifest. Use the parent `build/` directory as the Docker build context so the image can access both the shared source and the selected service files.
 
 ```text
 build/
-├── app/                  # Shared application source
+├── app/
 ├── ingestion/
 │   ├── Dockerfile
 │   └── requirements.txt
@@ -13,32 +13,22 @@ build/
     └── requirements.txt
 ```
 
-## rag-ingestion
+## Build from each service directory
 
-- Watches the runbook directory through the Git-sync sidecar.
-- Parses PDFs using Docling, PyMuPDF4LLM, or PyMuPDF.
-- Chunks documents, generates embeddings, and writes to ChromaDB or Qdrant.
-
-## rag-search
-
-- Loads indexed chunks and metadata from rag-ingestion.
-- Builds and refreshes its local BM25 index.
-- Performs query embedding, semantic search, BM25 retrieval, reciprocal-rank fusion, and Groq answer generation.
-- Does not need PDF parser dependencies.
-
-## Build images
-
-Run both commands from the repository root. The repository root (`.`) is the Docker build context; paths in the Dockerfiles are relative to it.
+From `build/search/`:
 
 ```bash
-docker build -f build/ingestion/Dockerfile -t rag-ingestion:local .
-docker build -f build/search/Dockerfile -t rag-search:local .
+docker build -f Dockerfile -t rag-search:local ..
 ```
 
-Both images use multi-stage builds and run as non-root UID 10001. The search image excludes PDF parsing libraries.
+From `build/ingestion/`:
 
-## Shared configuration
+```bash
+docker build -f Dockerfile -t rag-ingestion:local ..
+```
 
-Both services must use the same `RAG_FRAMEWORK`, `VECTOR_STORE`, `EMBED_MODEL`, embedding dimension, and collection name. Search also needs `GROQ_API_KEY`; ingestion needs `PDF_PARSER`, `PDF_DIR`, and Git-sync configuration.
+The final `..` is intentional: it sets `build/` as the context, making sibling `app/` and service directories available to Docker. Do not use `.` as the context from inside a service directory.
 
-The default embedding model is `BAAI/bge-small-en-v1.5` (384 dimensions).
+Both images use multi-stage builds and run as non-root UID 10001. The search image excludes PDF parsing dependencies.
+
+Both services must use matching `RAG_FRAMEWORK`, `VECTOR_STORE`, `EMBED_MODEL`, embedding dimension, and collection name. Search also needs `GROQ_API_KEY`; ingestion needs PDF parser and Git-sync configuration.
