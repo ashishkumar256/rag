@@ -26,6 +26,7 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "900"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 TOP_K = int(os.getenv("TOP_K", "5"))
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+PDF_EXTRACTION_MODE = os.getenv("PDF_EXTRACTION_MODE", "margin").strip().lower()
 
 vectorstore: Chroma | None = None
 bm25: BM25Retriever | None = None
@@ -44,37 +45,67 @@ def create_vectorstore() -> Chroma:
 
 
 def load_pdf_documents() -> list[Document]:
-    """Extract only the body area of each PDF page, excluding header/footer bands."""
+    """Extract PDF pages using either fixed margins or layout-based furniture detection."""
+    if PDF_EXTRACTION_MODE not in {"margin", "layout"}:
+        raise ValueError(
+            f"Unsupported PDF_EXTRACTION_MODE={PDF_EXTRACTION_MODE!r}; use 'margin' or 'layout'"
+        )
+
     docs: list[Document] = []
     header_margin = float(os.getenv("PDF_HEADER_MARGIN", "55"))
     footer_margin = float(os.getenv("PDF_FOOTER_MARGIN", "40"))
 
+    # Import only when layout extraction is selected.
+    if PDF_EXTRACTION_MODE == "layout":
+        import pymupdf4llm
+
     for path in sorted(PDF_DIR.rglob("*.pdf")):
         try:
             with fitz.open(path) as pdf:
-                for page_number, page in enumerate(pdf):
-                    page_rect = page.rect
-                    content_rect = fitz.Rect(
-                        page_rect.x0,
-                        page_rect.y0 + header_margin,
-                        page_rect.x1,
-                        page_rect.y1 - footer_margin
+                if PDF_EXTRACTION_MODE == "layout":
+                    # page_chunks=True keeps each page separate for accurate RAG citations.
+                    page_chunks = pymupdf4llm.to_text(
+                        pdf, header=False, footer=False, page_chunks=True
                     )
-                    text = page.get_text("text", clip=content_rect, sort=True).strip()
-                    if not text:
-                        continue
-                    docs.append(Document(
-                        page_content=text,
-                        metadata={
-                            "source_file": path.name,
-                            "source_path": str(path),
-                            "page": page_number
-                        }
-                    ))
+                    for page_index, page_chunk in enumerate(page_chunks):
+                        text = page_chunk.get("text", "").strip()
+                        if not text:
+                            continue
+                        page_metadata = page_chunk.get("metadata", {})
+                        page_number = page_metadata.get(
+                            "page_number", page_metadata.get("page", page_index + 1)
+                        )
+                        docs.append(Document(
+                            page_content=text,
+                            metadata={
+                                "source_file": path.name,
+                                "source_path": str(path),
+                                "page": int(page_number) - 1
+                            }
+                        ))
+                else:
+                    for page_number, page in enumerate(pdf):
+                        page_rect = page.rect
+                        content_rect = fitz.Rect(
+                            page_rect.x0,
+                            page_rect.y0 + header_margin,
+                            page_rect.x1,
+                            page_rect.y1 - footer_margin
+                        )
+                        text = page.get_text("text", clip=content_rect, sort=True).strip()
+                        if not text:
+                            continue
+                        docs.append(Document(
+                            page_content=text,
+                            metadata={
+                                "source_file": path.name,
+                                "source_path": str(path),
+                                "page": page_number
+                            }
+                        ))
         except Exception as exc:
             print(f"Skipping {path}: {exc}", flush=True)
     return docs
-
 
 def chunk_documents(docs: list[Document]) -> list[Document]:
     splitter = RecursiveCharacterTextSplitter(
