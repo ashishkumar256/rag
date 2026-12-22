@@ -27,8 +27,6 @@ spec:
             - name: http
               containerPort: 8000
           env:
-            - name: SERVICE_ROLE
-              value: store
             - name: RAG_FRAMEWORK
               value: {{ .Values.rag.framework | quote }}
             - name: VECTOR_STORE
