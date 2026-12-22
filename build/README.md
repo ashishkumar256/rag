@@ -1,34 +1,33 @@
 # RAG application services
 
-The application source is shared under `app/`. Each service has its own Dockerfile and dependency manifest. Use the parent `build/` directory as the Docker build context so the image can access both the shared source and the selected service files.
+The application is split into independent ingestion and search applications. Only reusable configuration, backend selection, and API schemas live in `common/`.
 
 ```text
 build/
-├── app/
+├── common/
+│   ├── backend_factory.py
+│   ├── config.py
+│   ├── schemas.py
+│   └── backends/
 ├── ingestion/
+│   ├── app/main.py
 │   ├── Dockerfile
 │   └── requirements.txt
 └── search/
+    ├── app/main.py
     ├── Dockerfile
     └── requirements.txt
 ```
 
-## Build from each service directory
+## Build images
 
-From `build/search/`:
-
-```bash
-docker build -f Dockerfile -t rag-search:local ..
-```
-
-From `build/ingestion/`:
+Run from the repository root:
 
 ```bash
-docker build -f Dockerfile -t rag-ingestion:local ..
+docker build -f build/ingestion/Dockerfile -t rag-ingestion:local ./build
+docker build -f build/search/Dockerfile -t rag-search:local ./build
 ```
 
-The final `..` is intentional: it sets `build/` as the context, making sibling `app/` and service directories available to Docker. Do not use `.` as the context from inside a service directory.
+Each Dockerfile copies only its own FastAPI application plus the shared `common/` package. Ingestion includes PDF parsing dependencies; search does not.
 
-Both images use multi-stage builds and run as non-root UID 10001. The search image excludes PDF parsing dependencies.
-
-Both services must use matching `RAG_FRAMEWORK`, `VECTOR_STORE`, `EMBED_MODEL`, embedding dimension, and collection name. Search also needs `GROQ_API_KEY`; ingestion needs PDF parser and Git-sync configuration.
+Both services must use matching `RAG_FRAMEWORK`, `VECTOR_STORE`, `EMBED_MODEL`, embedding dimension, and collection. Ingestion parses, chunks, embeds, and indexes runbooks. Search synchronizes chunk text from the ingestion internal corpus API and performs hybrid retrieval and Groq generation.
