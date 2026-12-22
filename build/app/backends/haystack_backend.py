@@ -26,10 +26,14 @@ class RAGBackend:
             host=config["chroma_host"], port=config["chroma_port"]
         ) if config["vector_store"] == "chroma" else None
         self.store = self._create_store()
-        self.document_embedder = FastembedDocumentEmbedder(model=config["embedding_model"])
-        self.query_embedder = FastembedTextEmbedder(model=config["embedding_model"])
-        self.document_embedder.warm_up()
-        self.query_embedder.warm_up()
+        self.document_embedder = None
+        self.query_embedder = None
+        if config.get("service_role") == "store":
+            self.document_embedder = FastembedDocumentEmbedder(model=config["embedding_model"])
+            self.document_embedder.warm_up()
+        else:
+            self.query_embedder = FastembedTextEmbedder(model=config["embedding_model"])
+            self.query_embedder.warm_up()
         self.retriever = (
             ChromaEmbeddingRetriever(document_store=self.store)
             if config["vector_store"] == "chroma"
@@ -85,9 +89,8 @@ class RAGBackend:
         if haystack_docs:
             embedded = self.document_embedder.run(documents=haystack_docs)["documents"]
             self.store.write_documents(embedded)
-        self.documents = haystack_docs
-        tokenized = [doc.content.lower().split() for doc in haystack_docs]
-        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+        self.documents = []
+        self.bm25 = None
 
     def load_corpus(self, items: list[dict[str, Any]]) -> None:
         """Load persisted chunk text from rag-store for BM25 retrieval."""
