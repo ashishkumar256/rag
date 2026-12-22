@@ -1,8 +1,0 @@
-1. Build and push the rag-store and rag-search images. The store image uses build/requirements.txt; the search image uses build/requirements-search.txt.
-2. Create the Groq API key Secret (or set credentials.groqApiKey during Helm installation).
-3. The public API is exposed by:
-   kubectl port-forward svc/{{ include "rag-server.fullname" . }}-search {{ .Values.service.port }}:{{ .Values.service.port }}
-4. Check both workloads:
-   kubectl get deployments,services -l app.kubernetes.io/instance={{ .Release.Name }}
-5. rag-store exposes its corpus endpoint only through the in-cluster Service:
-   http://{{ include "rag-server.fullname" . }}-store:{{ .Values.service.storePort }}/internal/corpus
