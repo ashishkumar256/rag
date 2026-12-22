@@ -1,95 +1,79 @@
 # Runbook RAG
 
-A Kubernetes-deployable Retrieval-Augmented Generation (RAG) API for querying PDF runbooks.
+A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF runbooks. The application is split into two independently deployable services so the PDF parsing stack does not need to be installed in the search API image.
 
-## Components
+## Architecture
 
-- **FastAPI** — question-answer API and indexing lifecycle.
-- **Selectable RAG backend** — LangChain Core or Haystack, selected using `RAG_FRAMEWORK`.
-- **FastEmbed** — local embeddings using `BAAI/bge-small-en-v1.5`.
-- **ChromaDB** — persistent vector store using cosine distance.
-- **BM25 + reciprocal-rank fusion** — hybrid keyword and semantic retrieval.
-- **Groq** — answer generation grounded in retrieved runbook context.
-- **PDF parsing** — PyMuPDF4LLM (layout-aware), Docling, or PyMuPDF with configurable margins.
-- **Helm + git-sync** — deploy the API and ChromaDB, and keep runbooks synced from this branch.
+- **rag-store** — git-sync, PDF parsing, chunking, document embeddings, and vector-store writes.
+- **rag-search** — query embeddings, semantic retrieval, BM25 keyword retrieval, reciprocal-rank fusion, and Groq answer generation.
+- **Qdrant or ChromaDB** — shared persistent vector database.
+- **Internal corpus endpoint** — rag-store exposes indexed chunk text and metadata to rag-search. rag-search builds its in-memory BM25 index from this corpus and refreshes it periodically.
 
-## Choose a RAG backend
+The store service is the only service that needs the PDF parser dependencies. The search image uses `requirements-search.txt`, which excludes Docling, PyMuPDF4LLM, PyMuPDF, and PyPDF.
 
-The Helm value defaults to LangChain Core:
+## Build images
 
-```yaml
-rag:
-  framework: langchain-core
-```
-
-To use Haystack instead:
-
-```yaml
-rag:
-  framework: haystack
-```
-
-Or override it during installation:
+Build and push the store image with the full parser dependencies:
 
 ```bash
-helm upgrade --install runbooks-rag ./charts \
-  --set rag.framework=haystack
+docker build -f build/Dockerfile \
+  -t ashishkumar256/rag-store:6 ./build
+docker push ashishkumar256/rag-store:6
 ```
 
-The API reads the same `RAG_FRAMEWORK` environment variable. Supported values are `langchain-core` and `haystack`. Only the selected backend is imported and initialized. Both backend dependencies are included in the image so switching does not require a different image.
-
-Both backends share PDF extraction, chunking, the API contract, the embedding model, Chroma collection, BM25 retrieval, reciprocal-rank fusion, and Groq answer generation. Each backend uses its own framework integrations for vector indexing/retrieval and LLM invocation.
-
-## Quick start
-
-1. Build and push the API image:
-
-   ```bash
-   docker build -t <registry>/rag-server:1.1.0 ./build
-   docker push <registry>/rag-server:1.1.0
-   ```
-
-2. Create the Groq Secret:
-
-   ```bash
-   kubectl create secret generic rag-groq --from-literal=GROQ_API_KEY='<your-key>'
-   ```
-
-3. Install:
-
-   ```bash
-   helm upgrade --install runbooks-rag ./charts \
-     --set image.repository='<registry>/rag-server' \
-     --set image.tag='1.1.0' \
-     --set rag.framework=langchain-core
-   ```
-
-4. Forward the API port and ask a question:
-
-   ```bash
-   kubectl port-forward svc/runbooks-rag-rag-server 8000:8000
-   curl -X POST http://localhost:8000/ask \
-     -H 'Content-Type: application/json' \
-     -d '{"question":"How do I troubleshoot an EKS Gateway API deployment?","top_k":5}'
-   ```
-
-The `/health` endpoint reports the selected framework. See `build/README.md` for API and operational details.
-
-
-## Select the vector database
-
-The default is ChromaDB. Select Qdrant by changing the independent Helm value:
-
-```yaml
-rag:
-  framework: langchain-core # or haystack
-  vectorStore: qdrant       # or chroma
-```
-
-Or override it at install/upgrade time:
+Build and push the lighter search image without PDF parser dependencies:
 
 ```bash
-helm upgrade --install runbooks-rag ./charts --set rag.vectorStore=qdrant
+docker build -f build/Dockerfile \
+  --build-arg REQUIREMENTS_FILE=requirements-search.txt \
+  -t ashishkumar256/rag-search:6 ./build
+docker push ashishkumar256/rag-search:6
 ```
 
-The chart deploys only the selected vector database. Both ChromaDB and Qdrant use persistent volume claims. The application receives `VECTOR_STORE=chroma|qdrant`; Qdrant is available at the in-cluster service on port 6333. The configured embedding dimension defaults to 384 for `BAAI/bge-small-en-v1.5`.
+## Deploy with Helm
+
+Example using Haystack, Qdrant, and Docling:
+
+```bash
+helm upgrade --install rag ./charts \
+  --namespace ai \
+  --create-namespace \
+  --set credentials.groqApiKey="gsk_xyz" \
+  --set storeImage.repository=ashishkumar256/rag-store \
+  --set storeImage.tag=6 \
+  --set searchImage.repository=ashishkumar256/rag-search \
+  --set searchImage.tag=6 \
+  --set rag.framework=haystack \
+  --set rag.vectorStore=qdrant \
+  --set rag.pdfParser=docling
+```
+
+The public API Service routes to rag-search. rag-store is exposed only through an internal ClusterIP Service for corpus synchronization. Git-sync runs alongside rag-store, not rag-search.
+
+## API
+
+- `GET /health` — service role, selected framework, vector store, and readiness.
+- `GET /documents` — indexed source documents.
+- `POST /ask` — query and answer endpoint on rag-search.
+- `POST /index` — manual re-index endpoint on rag-store.
+- `GET /internal/corpus` — internal chunk corpus endpoint used by rag-search.
+
+Example query:
+
+```bash
+curl -X POST http://localhost:8000/ask \
+  -H 'Content-Type: application/json' \
+  -d '{"question":"How do I troubleshoot an EKS Gateway API deployment?","top_k":5}'
+```
+
+## Configuration
+
+`rag.framework` supports `langchain-core` and `haystack`. `rag.vectorStore` supports `chroma` and `qdrant`. `rag.pdfParser` supports `docling`, `pymupdf4llm`, and `pymupdf`.
+
+The default embedding model is `BAAI/bge-small-en-v1.5` with dimension 384. The store and search services must use the same embedding model and dimension.
+
+## Hybrid retrieval
+
+rag-store writes chunk text and metadata to the selected vector store. rag-search retrieves semantic matches from the vector store and keyword matches using BM25, then combines both rankings with reciprocal-rank fusion. The BM25 corpus is synchronized from rag-store, so it is not tied to a single rag-search process or an in-memory index created during ingestion. Each rag-search replica maintains its own refreshed BM25 copy.
+
+The internal corpus endpoint is intended for in-cluster service communication and should not be exposed through Ingress or a public LoadBalancer.
