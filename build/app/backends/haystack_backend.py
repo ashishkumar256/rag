@@ -92,6 +92,14 @@ class RAGBackend:
         self.documents = []
         self.bm25 = None
 
+    def refresh_vectorstore(self) -> None:
+        self.store = self._create_store()
+        self.retriever = (
+            ChromaEmbeddingRetriever(document_store=self.store)
+            if self.config["vector_store"] == "chroma"
+            else QdrantEmbeddingRetriever(document_store=self.store)
+        )
+
     def load_corpus(self, items: list[dict[str, Any]]) -> None:
         """Load persisted chunk text from rag-store for BM25 retrieval."""
         self.documents = [
