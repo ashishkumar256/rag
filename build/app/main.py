@@ -248,6 +248,7 @@ def sync_corpus_from_store() -> None:
         doc.metadata.get("source_file", "unknown.pdf"): ""
         for doc in indexed_chunks
     }
+    backend.refresh_vectorstore()
     backend.load_corpus(chunks)
 
 
