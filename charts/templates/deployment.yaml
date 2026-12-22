@@ -28,6 +28,14 @@ spec:
           env:
             - name: RAG_FRAMEWORK
               value: {{ .Values.rag.framework | quote }}
+            - name: VECTOR_STORE
+              value: {{ .Values.rag.vectorStore | quote }}
+            - name: QDRANT_URL
+              value: "http://{{ include "rag-server.fullname" . }}-qdrant:{{ .Values.qdrant.service.httpPort }}"
+            - name: QDRANT_COLLECTION
+              value: {{ .Values.rag.collection | quote }}
+            - name: EMBEDDING_DIM
+              value: {{ .Values.rag.embeddingDim | quote }}
             - name: PDF_DIR
               value: {{ .Values.rag.pdfDir | quote }}
             - name: CHROMA_HOST
@@ -106,9 +114,15 @@ spec:
             - name: runbooks
               mountPath: /data
       initContainers:
+        {{- if eq .Values.rag.vectorStore "chroma" }}
         - name: wait-for-chroma
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ include "rag-server.fullname" . }}-chroma {{ .Values.chroma.service.port }}; do echo waiting for chroma; sleep 3; done"]
+        {{- else if eq .Values.rag.vectorStore "qdrant" }}
+        - name: wait-for-qdrant
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z {{ include "rag-server.fullname" . }}-qdrant {{ .Values.qdrant.service.httpPort }}; do echo waiting for qdrant; sleep 3; done"]
+        {{- end }}
       volumes:
         - name: runbooks
           emptyDir: {}
