@@ -9,7 +9,7 @@ A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF
 - **ChromaDB or Qdrant** — shared persistent vector database. The ingestion chart provisions the selected database; the search chart connects to it.
 - **Internal corpus API** — rag-ingestion exposes indexed chunk text and metadata to rag-search. rag-search builds and refreshes its own BM25 index from this corpus.
 
-Only rag-ingestion needs PDF parser dependencies. Both services must use the same framework, vector store, embedding model, embedding dimension, and collection.
+Application code is separated under `build/ingestion/app` and `build/search/app`. The small `build/common` package contains shared backend adapters, configuration, and request/response schemas; neither service uses a role-switched application entry point. Only rag-ingestion needs PDF parser dependencies. Both services must use the same framework, vector store, embedding model, embedding dimension, and collection.
 
 ## Build and push images
 
