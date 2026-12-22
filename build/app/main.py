@@ -239,7 +239,8 @@ def sync_corpus_from_store() -> None:
     digest = hashlib.sha256(json.dumps(chunks, sort_keys=True).encode()).hexdigest()
     if digest == corpus_digest:
         return
-    corpus_digest = digest
+    backend.refresh_vectorstore()
+    backend.load_corpus(chunks)
     indexed_chunks = [
         Document(page_content=item["page_content"], metadata=item.get("metadata", {}))
         for item in chunks
@@ -248,8 +249,7 @@ def sync_corpus_from_store() -> None:
         doc.metadata.get("source_file", "unknown.pdf"): ""
         for doc in indexed_chunks
     }
-    backend.refresh_vectorstore()
-    backend.load_corpus(chunks)
+    corpus_digest = digest
 
 
 async def periodic_corpus_sync():
