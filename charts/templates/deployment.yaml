@@ -42,8 +42,8 @@ spec:
               value: {{ .Values.rag.chunkOverlap | quote }}
             - name: TOP_K
               value: {{ .Values.rag.topK | quote }}
-            - name: PDF_EXTRACTION_MODE
-              value: {{ .Values.rag.pdfExtractionMode | quote }}
+            - name: PDF_PARSER
+              value: {{ .Values.rag.pdfParser | quote }}
             - name: PDF_HEADER_MARGIN
               value: {{ .Values.rag.pdfHeaderMargin | quote }}
             - name: PDF_FOOTER_MARGIN
