@@ -102,3 +102,28 @@ The default embedding model is `BAAI/bge-small-en-v1.5` with dimension 384. Keep
 ## Hybrid retrieval
 
 rag-ingestion writes chunk text and metadata to the selected vector store. rag-search retrieves semantic matches from the vector store and keyword matches using BM25, then combines both rankings with reciprocal-rank fusion. The BM25 corpus is synchronized from rag-ingestion, so each rag-search replica can maintain its own refreshed lexical index.
+
+
+## Deploy both services with the umbrella chart
+
+The `rag-platform` chart installs `rag-ingestion` and `rag-search` as local chart dependencies. From the repository root, first package the dependencies:
+
+```bash
+helm dependency update ./charts/rag-platform
+```
+
+Then install the complete platform:
+
+```bash
+helm upgrade --install rag-platform ./charts/rag-platform \
+  --namespace ai \
+  --create-namespace \
+  --set rag-ingestion.rag.framework=haystack \
+  --set rag-ingestion.rag.vectorStore=qdrant \
+  --set rag-ingestion.rag.pdfParser=docling \
+  --set rag-search.rag.framework=haystack \
+  --set rag-search.rag.vectorStore=qdrant \
+  --set rag-search.credentials.groqApiKey='YOUR_GROQ_API_KEY'
+```
+
+Use the same framework, vector store, embedding model, embedding dimension, and collection in both subcharts. See [the umbrella chart README](charts/rag-platform/README.md) for image overrides and options to disable either dependency. You can continue installing the two service charts independently.
