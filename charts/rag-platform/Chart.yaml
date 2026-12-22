@@ -1,0 +1,15 @@
+apiVersion: v2
+name: rag-platform
+description: Umbrella chart for the RAG ingestion and search services
+type: application
+version: 0.1.0
+appVersion: "2.0.0"
+dependencies:
+  - name: rag-ingestion
+    version: 0.1.0
+    repository: file://../rag-ingestion
+    condition: rag-ingestion.enabled
+  - name: rag-search
+    version: 0.1.0
+    repository: file://../rag-search
+    condition: rag-search.enabled
