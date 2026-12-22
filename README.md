@@ -74,3 +74,22 @@ Both backends share PDF extraction, chunking, the API contract, the embedding mo
    ```
 
 The `/health` endpoint reports the selected framework. See `build/README.md` for API and operational details.
+
+
+## Select the vector database
+
+The default is ChromaDB. Select Qdrant by changing the independent Helm value:
+
+```yaml
+rag:
+  framework: langchain-core # or haystack
+  vectorStore: qdrant       # or chroma
+```
+
+Or override it at install/upgrade time:
+
+```bash
+helm upgrade --install runbooks-rag ./charts --set rag.vectorStore=qdrant
+```
+
+The chart deploys only the selected vector database. Both ChromaDB and Qdrant use persistent volume claims. The application receives `VECTOR_STORE=chroma|qdrant`; Qdrant is available at the in-cluster service on port 6333. The configured embedding dimension defaults to 384 for `BAAI/bge-small-en-v1.5`.
