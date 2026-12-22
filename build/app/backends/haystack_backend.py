@@ -94,6 +94,19 @@ class RAGBackend:
         tokenized = [doc.content.lower().split() for doc in haystack_docs]
         self.bm25 = BM25Okapi(tokenized) if tokenized else None
 
+    def load_corpus(self, items: list[dict[str, Any]]) -> None:
+        """Load persisted chunk text from rag-store for BM25 retrieval."""
+        self.documents = [
+            HaystackDocument(
+                id=item.get("metadata", {}).get("chunk_id"),
+                content=item["page_content"],
+                meta=dict(item.get("metadata", {})),
+            )
+            for item in items
+        ]
+        tokenized = [doc.content.lower().split() for doc in self.documents]
+        self.bm25 = BM25Okapi(tokenized) if tokenized else None
+
     def retrieve(self, question: str, top_k: int) -> list[HaystackDocument]:
         query_embedding = self.query_embedder.run(text=question)["embedding"]
         semantic = self.retriever.run(
