@@ -246,6 +246,7 @@ def health():
     return {
         "status": "ok",
         "framework": RAG_FRAMEWORK,
+        "vector_store": VECTOR_STORE,
         "pdf_dir": str(PDF_DIR),
         "indexed_chunks": len(indexed_chunks),
     }
