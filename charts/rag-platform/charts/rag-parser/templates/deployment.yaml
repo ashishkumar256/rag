@@ -59,8 +59,6 @@ spec:
               port: http
             initialDelaySeconds: 90
             periodSeconds: 20
-          resources:
-            {{- toYaml .Values.resources | nindent 12 }}
         - name: runbooks-sync
           image: {{ .Values.runbooks.image | quote }}
           args:
