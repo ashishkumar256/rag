@@ -11,8 +11,9 @@ service:
   port: 8000
 
 parser:
-  serviceName: rag-parser
-  servicePort: 8000
+  # Optional host:port override for an external parser service.
+  # Empty uses the in-cluster rag-parser Service.
+  host: ""
   syncInterval: 60
 
 rag:
