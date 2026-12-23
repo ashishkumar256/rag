@@ -2,14 +2,20 @@ import asyncio
 import hashlib
 import os
 from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from langchain_core.documents import Document
+
+@dataclass
+class Document:
+    page_content: str
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 PDF_DIR = Path(os.getenv("PDF_DIR", "/data/runbooks"))
-PDF_PARSER = os.getenv("PDF_PARSER", "pymupdf4llm").strip().lower()
+BUILT_PDF_PARSER = os.getenv("BUILT_PDF_PARSER", "pymupdf4llm").strip().lower()
+PDF_PARSER = os.getenv("PDF_PARSER", BUILT_PDF_PARSER).strip().lower()
 HEADER_MARGIN = float(os.getenv("PDF_HEADER_MARGIN", "55"))
 FOOTER_MARGIN = float(os.getenv("PDF_FOOTER_MARGIN", "40"))
 SCAN_INTERVAL = int(os.getenv("PARSER_SCAN_INTERVAL", "300"))
@@ -18,6 +24,22 @@ parsed_pages: list[Document] = []
 file_checksums: dict[str, str] = {}
 parse_errors: dict[str, str] = {}
 last_parse: dict[str, Any] = {}
+
+def validate_parser_configuration() -> None:
+    supported = {"pymupdf4llm", "docling", "pymupdf"}
+    if BUILT_PDF_PARSER not in supported:
+        raise RuntimeError(
+            f"Image was built with unsupported BUILT_PDF_PARSER={BUILT_PDF_PARSER!r}"
+        )
+    if PDF_PARSER not in supported:
+        raise RuntimeError(
+            f"Unsupported PDF_PARSER={PDF_PARSER!r}; use pymupdf4llm, docling, or pymupdf"
+        )
+    if PDF_PARSER != BUILT_PDF_PARSER:
+        raise RuntimeError(
+            f"Runtime PDF_PARSER={PDF_PARSER!r} does not match image parser "
+            f"BUILT_PDF_PARSER={BUILT_PDF_PARSER!r}. Build or select a matching image."
+        )
 
 def current_files() -> dict[str, str]:
     return {
@@ -130,6 +152,7 @@ async def periodic_parsing():
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    validate_parser_configuration()
     # git-sync populates the shared pod volume asynchronously after startup.
     for _ in range(60):
         if await asyncio.to_thread(lambda: any(PDF_DIR.rglob("*.pdf"))):
@@ -151,6 +174,7 @@ def health():
         "status": "ok",
         "service": "parser",
         "parser": PDF_PARSER,
+        "built_parser": BUILT_PDF_PARSER,
         "pdf_dir": str(PDF_DIR),
         "files": len(file_checksums),
         "pages": len(parsed_pages),
