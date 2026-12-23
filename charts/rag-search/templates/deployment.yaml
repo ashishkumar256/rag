@@ -28,9 +28,9 @@ spec:
             - name: STORE_API_URL
               value: "http://{{ .Values.ingestion.serviceName }}:{{ .Values.ingestion.servicePort }}"
             - name: RAG_FRAMEWORK
-              value: {{ coalesce .Values.global.rag.framework .Values.rag.framework | quote }}
+              value: {{ .Values.rag.framework | quote }}
             - name: VECTOR_STORE
-              value: {{ coalesce .Values.global.rag.vectorStore .Values.rag.vectorStore | quote }}
+              value: {{ .Values.rag.vectorStore | quote }}
             - name: QDRANT_URL
               value: {{ .Values.qdrant.url | quote }}
             - name: QDRANT_COLLECTION
@@ -69,11 +69,11 @@ spec:
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       initContainers:
-        {{- if eq (coalesce .Values.global.rag.vectorStore .Values.rag.vectorStore) "chroma" }}
+        {{- if eq .Values.rag.vectorStore "chroma" }}
         - name: wait-for-chroma
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ .Values.chroma.host }} {{ .Values.chroma.port }}; do echo waiting for chroma; sleep 3; done"]
-        {{- else if eq (coalesce .Values.global.rag.vectorStore .Values.rag.vectorStore) "qdrant" }}
+        {{- else if eq .Values.rag.vectorStore "qdrant" }}
         - name: wait-for-qdrant
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ .Values.qdrant.host }} {{ .Values.qdrant.port }}; do echo waiting for qdrant; sleep 3; done"]
