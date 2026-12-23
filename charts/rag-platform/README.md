@@ -1,6 +1,6 @@
 # rag-platform umbrella chart
 
-This chart installs the independent `rag-ingestion` and `rag-search` charts as local Helm dependencies.
+This chart installs the independent `rag-parser`, `rag-ingestion`, and `rag-search` charts as local Helm dependencies.
 
 ## Prepare dependencies
 
@@ -10,55 +10,50 @@ Run from the repository root:
 helm dependency update ./charts/rag-platform
 ```
 
-This packages the two local charts into `charts/rag-platform/charts/`.
-
-## Install both services
+## Install all three services
 
 ```bash
 helm upgrade --install rag-platform ./charts/rag-platform \
-  --namespace ai \
-  --create-namespace \
+  --namespace ai --create-namespace \
+  --set rag-parser.rag.pdfParser=docling \
   --set rag-ingestion.rag.framework=haystack \
   --set rag-ingestion.rag.vectorStore=qdrant \
-  --set rag-ingestion.rag.pdfParser=docling \
   --set rag-search.rag.framework=haystack \
   --set rag-search.rag.vectorStore=qdrant \
   --set rag-search.credentials.groqApiKey='YOUR_GROQ_API_KEY'
 ```
 
-The ingestion and search subcharts must use matching framework, vector store, embedding model, embedding dimension, and collection settings.
+The parser chart owns Git synchronization and PDF parsing. The ingestion chart fetches parsed page text from the parser, chunks it, creates embeddings, and writes to ChromaDB or Qdrant. The search chart consumes the indexed chunk corpus and serves question-answer requests.
+
+Keep the framework, vector store, embedding model, embedding dimension, and collection settings consistent between ingestion and search.
 
 ## Configure images
 
 ```bash
+--set rag-parser.image.repository=ashishkumar256/rag-parser \
+--set rag-parser.image.tag=1 \
 --set rag-ingestion.image.repository=ashishkumar256/rag-ingestion \
 --set rag-ingestion.image.tag=6 \
 --set rag-search.image.repository=ashishkumar256/rag-search \
 --set rag-search.image.tag=6
 ```
 
-## Enable or disable a service
+## Git repository and parser configuration
+
+The parser chart defaults to the runbooks in `ashishkumar256/rag`, branch `dev`. Override `rag-parser.runbooks.repository`, `rag-parser.runbooks.ref`, or `rag-parser.runbooks.existingSecret` for another repository or private Git credentials.
+
+Supported parser values are `pymupdf4llm`, `docling`, and `pymupdf`. Header and footer clipping margins are configured with `rag-parser.rag.pdfHeaderMargin` and `rag-parser.rag.pdfFooterMargin`.
+
+## Enable or disable services
+
+Each dependency has an independent `enabled` flag. The normal pipeline requires all three services. Disabling parser requires an already available parser API; disabling ingestion requires an already available ingestion API and vector store.
+
+## Install charts independently
 
 ```bash
-# Install only ingestion
-helm upgrade --install rag-platform ./charts/rag-platform \
-  --namespace ai --create-namespace \
-  --set rag-search.enabled=false
-
-# Install only search (requires an already available ingestion endpoint
-# and vector database configured in rag-search values)
-helm upgrade --install rag-platform ./charts/rag-platform \
-  --namespace ai \
-  --set rag-ingestion.enabled=false
-```
-
-## Install independently
-
-You can still install either subchart directly:
-
-```bash
-helm upgrade --install rag-ingestion ./charts/rag-ingestion -n ai --create-namespace
+helm upgrade --install rag-parser ./charts/rag-parser -n ai --create-namespace
+helm upgrade --install rag-ingestion ./charts/rag-ingestion -n ai
 helm upgrade --install rag-search ./charts/rag-search -n ai
 ```
 
-The umbrella chart does not replace or remove the standalone charts.
+When installing independently, ensure the service names and URLs in the downstream chart values point to the upstream service.
