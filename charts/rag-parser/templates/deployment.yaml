@@ -30,7 +30,7 @@ spec:
             - name: PDF_DIR
               value: {{ .Values.rag.pdfDir | quote }}
             - name: PDF_PARSER
-              value: {{ coalesce .Values.global.rag.pdfParser .Values.rag.pdfParser | quote }}
+              value: {{ .Values.rag.pdfParser | quote }}
             - name: PARSER_SCAN_INTERVAL
               value: {{ .Values.rag.scanInterval | quote }}
             - name: PDF_HEADER_MARGIN
