@@ -1,6 +1,7 @@
 """LangChain Core implementation of the runbook RAG backend."""
 
 import hashlib
+import os
 from typing import Any
 
 import chromadb
@@ -111,7 +112,11 @@ class RAGBackend:
             ("human", "Question: {question}\n\nRunbook context:\n{context}"),
         ])
         context = _format_context(documents)
-        llm = ChatGroq(model=self.config["groq_model"], temperature=0)
+        llm = ChatGroq(
+            model=self.config["groq_model"],
+            api_key=os.environ["GROQ_API_KEY"],
+            temperature=0,
+        )
         result = (prompt | llm).invoke({"question": question, "context": context})
         return str(result.content)
 
