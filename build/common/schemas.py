@@ -6,9 +6,9 @@ class AskRequest(BaseModel):
 
 class Source(BaseModel):
     file: str
-    page: int
+    page_index: int
     chunk_index: int
-    excerpt: str
+    text: str
 
 class AskResponse(BaseModel):
     answer: str
