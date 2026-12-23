@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "rag-parser.fullname" . }}
+  labels:
+    {{- include "rag-parser.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: parser
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
