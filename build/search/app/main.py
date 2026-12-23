@@ -95,6 +95,9 @@ def ask(request: AskRequest):
                     page_index=int(metadata.get("page", 0)),
                     chunk_index=chunk_index,
                     text=content,
+                    vector_score=round(float(metadata["vector_score"]), 6) if metadata.get("vector_score") is not None else None,
+                    bm25_score=round(float(metadata["bm25_score"]), 6) if metadata.get("bm25_score") is not None else None,
+                    rrf_score=round(float(metadata["rrf_score"]), 6) if metadata.get("rrf_score") is not None else None,
                 ))
         return AskResponse(answer=answer, sources=sources)
     except HTTPException:
