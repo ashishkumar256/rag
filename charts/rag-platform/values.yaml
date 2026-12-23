@@ -36,13 +36,6 @@ rag-search:
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
     topK: 5
-  chroma:
-    host: rag-vectordb-chroma
-    port: 8000
-  qdrant:
-    url: http://rag-vectordb-qdrant:6333
-    host: rag-vectordb-qdrant
-    port: 6333
   groq:
     existingSecret: rag-groq
     secretKey: GROQ_API_KEY
