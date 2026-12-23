@@ -115,14 +115,22 @@ class RAGBackend:
 
     def retrieve(self, question: str, top_k: int) -> list[HaystackDocument]:
         query_embedding = self.query_embedder.run(text=question)["embedding"]
+        limit = max(top_k * 3, 15)
         semantic = self.retriever.run(
-            query_embedding=query_embedding, top_k=max(top_k * 3, 15)
+            query_embedding=query_embedding, top_k=limit
         )["documents"] if self.store.count_documents() else []
+        for doc in semantic:
+            if doc.score is not None:
+                doc.meta["vector_score"] = float(doc.score)
+
         keyword: list[HaystackDocument] = []
         if self.bm25:
             scores = self.bm25.get_scores(question.lower().split())
             indexes = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
-            keyword = [self.documents[i] for i in indexes[: max(top_k * 3, 15)]]
+            for index in indexes[:limit]:
+                doc = self.documents[index]
+                doc.meta["bm25_score"] = float(scores[index])
+                keyword.append(doc)
         return _rrf([semantic, keyword], top_k)
 
     def generate_answer(self, question: str, documents: list[HaystackDocument]) -> str:
@@ -148,9 +156,20 @@ class RAGBackend:
 def _rrf(rankings: list[list[HaystackDocument]], top_k: int, rank_constant: int = 60) -> list[HaystackDocument]:
     scores: dict[str, float] = {}
     by_id: dict[str, HaystackDocument] = {}
+    score_details: dict[str, dict[str, float | None]] = {}
     for ranking in rankings:
         for rank, doc in enumerate(ranking, start=1):
             doc_id = doc.id or hashlib.sha256(doc.content.encode()).hexdigest()
             scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (rank_constant + rank)
-            by_id[doc_id] = doc
-    return [by_id[key] for key in sorted(scores, key=scores.get, reverse=True)[:top_k]]
+            if doc_id not in by_id:
+                by_id[doc_id] = doc
+                score_details[doc_id] = {"vector_score": None, "bm25_score": None}
+            for field in ("vector_score", "bm25_score"):
+                if field in doc.meta:
+                    score_details[doc_id][field] = float(doc.meta[field])
+    results = []
+    for doc_id in sorted(scores, key=scores.get, reverse=True)[:top_k]:
+        by_id[doc_id].meta.update(score_details[doc_id])
+        by_id[doc_id].meta["rrf_score"] = scores[doc_id]
+        results.append(by_id[doc_id])
+    return results
