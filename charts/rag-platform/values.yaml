@@ -20,8 +20,9 @@ rag-ingestion:
     repository: ashishkumar256/rag-ingestion
     tag: "6"
   parser:
-    serviceName: rag-parser
-    servicePort: 8000
+    # Leave empty to use the in-cluster rag-parser Service.
+    # Set host: host:port to use an external parser endpoint.
+    host: ""
     syncInterval: 60
   rag:
     embeddingDim: 384
@@ -34,8 +35,9 @@ rag-search:
     repository: ashishkumar256/rag-search
     tag: "6"
   ingestion:
-    serviceName: rag-ingestion
-    servicePort: 8000
+    # Leave empty to use the in-cluster rag-ingestion Service.
+    # Set host: host:port to use an external ingestion endpoint.
+    host: ""
   rag:
     embeddingDim: 384
     collection: eks_runbooks
