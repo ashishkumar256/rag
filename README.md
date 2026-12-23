@@ -38,8 +38,8 @@ docker push ashishkumar256/rag-parser:1
 Build and push ingestion:
 
 ```bash
-docker build -f build/ingestion/Dockerfile -t ashishkumar256/rag-ingestion:6 ./build
-docker push ashishkumar256/rag-ingestion:6
+docker build -f build/ingestion/Dockerfile -t ashishkumar256/rag-ingestion:7 ./build
+docker push ashishkumar256/rag-ingestion:7
 ```
 
 Build and push search:
@@ -67,7 +67,7 @@ Install ingestion. It fetches parsed pages from the parser service and owns the 
 helm upgrade --install rag-ingestion ./charts/rag-ingestion \
   --namespace ai \
   --set image.repository=ashishkumar256/rag-ingestion \
-  --set image.tag=6 \
+  --set image.tag=7 \
   --set rag.framework=haystack \
   --set rag.vectorStore=qdrant
 ```
@@ -78,7 +78,7 @@ Install search separately:
 helm upgrade --install rag-search ./charts/rag-search \
   --namespace ai \
   --set image.repository=ashishkumar256/rag-search \
-  --set image.tag=6 \
+  --set image.tag=7 \
   --set rag.framework=haystack \
   --set rag.vectorStore=qdrant \
   --set credentials.groqApiKey='YOUR_GROQ_API_KEY'
