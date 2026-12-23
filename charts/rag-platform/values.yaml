@@ -1,13 +1,6 @@
-# Shared runtime settings. Override with --set global.rag.*.
-global:
-  rag:
-    framework: langchain-core
-    vectorStore: chroma
-    pdfParser: pymupdf4llm
-
 # Enable or disable each service independently.
 rag-parser:
-  enabled: true
+  enabled: false
   image:
     repository: ashishkumar256/rag-parser
     tag: "1"
