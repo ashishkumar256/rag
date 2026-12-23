@@ -7,13 +7,13 @@ appVersion: "3.0.0"
 dependencies:
   - name: rag-parser
     version: 0.1.0
-    repository: file://../rag-parser
+    repository: file://charts/rag-parser
     condition: rag-parser.enabled
   - name: rag-ingestion
     version: 0.1.0
-    repository: file://../rag-ingestion
+    repository: file://charts/rag-ingestion
     condition: rag-ingestion.enabled
   - name: rag-search
     version: 0.1.0
-    repository: file://../rag-search
+    repository: file://charts/rag-search
     condition: rag-search.enabled
