@@ -1,87 +1,134 @@
-# rag-platform umbrella chart
+# Runbook RAG
 
-This chart installs the independent `rag-parser`, `rag-ingestion`, and `rag-search` application charts. ChromaDB or Qdrant is deployed directly by the parent chart from `templates/`.
+A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF runbooks. The application is split into three independently deployable services, each with its own Docker image and Helm chart.
 
-## Prepare dependencies
+## Architecture
 
-Run from the repository root:
+- **rag-parser** — git-sync, PDF parsing, header/footer handling, and page-level text plus metadata. Supports PyMuPDF4LLM, Docling, and PyMuPDF.
+- **rag-ingestion** — consumes parsed pages from rag-parser, chunks documents, creates embeddings, and writes to ChromaDB or Qdrant.
+- **rag-search** — query embeddings, semantic retrieval, BM25 keyword retrieval, reciprocal-rank fusion, and Groq answer generation.
+- **ChromaDB or Qdrant** — shared persistent vector database. The ingestion chart provisions the selected database; search connects to it.
+
+The service flow is:
+
+```text
+Git repository
+    |
+    v
+rag-parser  -- page corpus API -->  rag-ingestion
+                                      |
+                                      +-- chunks / embeddings --> ChromaDB or Qdrant
+                                                                      |
+rag-search  <---------------- indexed chunk corpus ------------------+
+    |
+    +-- hybrid retrieval + Groq answer
+```
+
+Application code is separated under `build/parser/app`, `build/ingestion/app`, and `build/search/app`. The small `build/common` package contains shared backend adapters, configuration, and request/response schemas. Only the parser image includes the PDF extraction stack; ingestion retains chunking and vector-store dependencies.
+
+## Build and push images
+
+Build and push the parser image:
+
+```bash
+docker build -f build/parser/Dockerfile -t ashishkumar256/rag-parser:1 ./build
+docker push ashishkumar256/rag-parser:1
+```
+
+Build and push ingestion:
+
+```bash
+docker build -f build/ingestion/Dockerfile -t ashishkumar256/rag-ingestion:7 ./build
+docker push ashishkumar256/rag-ingestion:7
+```
+
+Build and push search:
+
+```bash
+docker build -f build/search/Dockerfile -t ashishkumar256/rag-search:6 ./build
+docker push ashishkumar256/rag-search:6
+```
+
+## Deploy independently with Helm
+
+Install the parser first. It owns Git sync and exposes the parsed page corpus only through a ClusterIP service.
+
+```bash
+helm upgrade --install rag-parser ./charts/rag-parser \
+  --namespace ai --create-namespace \
+  --set image.repository=ashishkumar256/rag-parser \
+  --set image.tag=1 \
+  --set rag.pdfParser=pymupdf4llm
+```
+
+Install ingestion. It fetches parsed pages from the parser service and owns the selected vector database.
+
+```bash
+helm upgrade --install rag-ingestion ./charts/rag-ingestion \
+  --namespace ai \
+  --set image.repository=ashishkumar256/rag-ingestion \
+  --set image.tag=7 \
+  --set rag.framework=haystack \
+  --set rag.vectorStore=qdrant
+```
+
+Install search separately:
+
+```bash
+helm upgrade --install rag-search ./charts/rag-search \
+  --namespace ai \
+  --set image.repository=ashishkumar256/rag-search \
+  --set image.tag=7 \
+  --set rag.framework=haystack \
+  --set rag.vectorStore=qdrant \
+  --set credentials.groqApiKey='YOUR_GROQ_API_KEY'
+```
+
+The default service names are `rag-parser.ai.svc.cluster.local:8000`, `rag-ingestion.ai.svc.cluster.local:8000`, `rag-ingestion-qdrant.ai.svc.cluster.local:6333`, `rag-ingestion-chroma.ai.svc.cluster.local:8000`, and `rag-search.ai.svc.cluster.local:8000`.
+
+For independent installs, configure `charts/rag-ingestion/values.yaml` parser service name and port to match the parser release. Keep framework, vector store, embedding model, embedding dimension, and collection settings identical between ingestion and search.
+
+## Deploy all services with the umbrella chart
+
+From the repository root:
 
 ```bash
 helm dependency update ./charts/rag-platform
-```
-
-## Enable application charts at runtime
-
-The parser is disabled by default; ingestion and search are enabled by default. Enable or disable each application chart with `--set`:
-
-```bash
---set rag-parser.enabled=true \
---set rag-ingestion.enabled=true \
---set rag-search.enabled=true
-```
-
-## Select the vector database
-
-The parent chart owns the vector database resources and configuration. Select exactly one backend using the parent-level `vectorStore` value:
-
-```bash
---set vectorStore=chroma
-# or
---set vectorStore=qdrant
-```
-
-The ingestion and search subcharts also need matching backend values:
-
-```bash
---set rag-ingestion.rag.vectorStore=qdrant \
---set rag-search.rag.vectorStore=qdrant
-```
-
-ChromaDB is exposed internally as `rag-vectordb-chroma:8000`; Qdrant is exposed as `rag-vectordb-qdrant:6333` (HTTP) and `:6334` (gRPC). Persistence, image, resource, and storage-class settings are configured at the parent level under `chroma` and `qdrant`.
-
-## Install the platform
-
-```bash
 helm upgrade --install rag-platform ./charts/rag-platform \
   --namespace ai --create-namespace \
-  --set rag-parser.enabled=true \
-  --set rag-ingestion.enabled=true \
-  --set rag-search.enabled=true \
-  --set vectorStore=qdrant \
-  --set rag-parser.rag.pdfParser=docling \
   --set rag-ingestion.rag.framework=haystack \
   --set rag-ingestion.rag.vectorStore=qdrant \
   --set rag-search.rag.framework=haystack \
-  --set rag-search.rag.vectorStore=qdrant
+  --set rag-search.rag.vectorStore=qdrant \
+  --set rag-search.credentials.groqApiKey='YOUR_GROQ_API_KEY'
 ```
 
-The parser chart owns Git synchronization and PDF parsing. The ingestion chart fetches parsed page text from the parser, chunks it, creates embeddings, and writes to the selected vector database. The search chart consumes the indexed chunk corpus and serves question-answer requests.
+See [the umbrella chart README](charts/rag-platform/README.md) for image overrides and configuration.
 
-Keep the framework, vector store, embedding model, embedding dimension, and collection settings consistent between ingestion and search.
+## API
 
-## Configure images
+| Service | Endpoint | Purpose |
+|---|---|---|
+| rag-parser | `GET /health` | Parser health and parsed page count |
+| rag-parser | `POST /parse-all` | Force a full PDF parse |
+| rag-parser | `GET /documents` | Source PDF files and parse errors |
+| rag-parser | `GET /internal/corpus` | Internal page-level text and metadata |
+| rag-ingestion | `GET /health` | Ingestion health and indexed chunk count |
+| rag-ingestion | `POST /index` | Fetch parser corpus and rebuild vector index |
+| rag-ingestion | `GET /internal/corpus` | Internal indexed chunks consumed by search |
+| rag-search | `POST /ask` | Query and answer endpoint |
+| rag-search | `GET /documents` | Indexed source documents |
 
-```bash
---set rag-parser.image.repository=ashishkumar256/rag-parser \
---set rag-parser.image.tag=1 \
---set rag-ingestion.image.repository=ashishkumar256/rag-ingestion \
---set rag-ingestion.image.tag=7 \
---set rag-search.image.repository=ashishkumar256/rag-search \
---set rag-search.image.tag=6
-```
+Do not expose either `/internal/corpus` endpoint through Ingress or a public LoadBalancer.
 
-## Git repository and parser configuration
+## Configuration
 
-The parser chart defaults to the runbooks in `ashishkumar256/rag`, branch `dev`. Override `rag-parser.runbooks.repository`, `rag-parser.runbooks.ref`, or `rag-parser.runbooks.existingSecret` for another repository or private Git credentials.
+- Parser: `rag-parser.rag.pdfParser` supports `docling`, `pymupdf4llm`, and `pymupdf`.
+- Parser header/footer margins: `rag-parser.rag.pdfHeaderMargin` and `rag-parser.rag.pdfFooterMargin`.
+- Ingestion/search framework: `rag.framework` supports `langchain-core` and `haystack`.
+- Vector store: `rag.vectorStore` supports `chroma` and `qdrant`.
+- Default embedding model: `BAAI/bge-small-en-v1.5`, dimension 384.
 
-Supported parser values are `pymupdf4llm`, `docling`, and `pymupdf`. Header and footer clipping margins are configured with `rag-parser.rag.pdfHeaderMargin` and `rag-parser.rag.pdfFooterMargin`.
+## Hybrid retrieval
 
-## Install application charts independently
-
-```bash
-helm upgrade --install rag-parser ./charts/rag-platform/charts/rag-parser -n ai --create-namespace
-helm upgrade --install rag-ingestion ./charts/rag-platform/charts/rag-ingestion -n ai
-helm upgrade --install rag-search ./charts/rag-platform/charts/rag-search -n ai
-```
-
-When installing application charts independently, configure the external parser, ingestion API, and vector database endpoints accordingly. The parent chart's vector database templates are not included in standalone subchart installs.
+rag-ingestion writes chunk text and metadata to the selected vector store. rag-search retrieves semantic matches and keyword matches using BM25, then combines both rankings with reciprocal-rank fusion. The BM25 corpus is synchronized from rag-ingestion, so each search replica can maintain its own refreshed lexical index.
