@@ -119,7 +119,15 @@ class RAGBackend:
         semantic = self.retriever.run(
             query_embedding=query_embedding, top_k=limit
         )["documents"] if self.store.count_documents() else []
+        # Qdrant payloads may not contain every chunk metadata field.
+        # Enrich semantic results from the full ingestion corpus by stable chunk ID,
+        # rather than relying on the document also appearing in BM25's top results.
+        corpus_by_id = {doc.id: doc for doc in self.documents if doc.id}
         for doc in semantic:
+            corpus_doc = corpus_by_id.get(doc.id)
+            if corpus_doc is not None:
+                for key, value in corpus_doc.meta.items():
+                    doc.meta.setdefault(key, value)
             if doc.score is not None:
                 doc.meta["vector_score"] = float(doc.score)
 
