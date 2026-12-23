@@ -164,6 +164,11 @@ def _rrf(rankings: list[list[HaystackDocument]], top_k: int, rank_constant: int 
             if doc_id not in by_id:
                 by_id[doc_id] = doc
                 score_details[doc_id] = {"vector_score": None, "bm25_score": None}
+            else:
+                # Merge metadata from the other retrieval path. Vector-store
+                # payloads may omit fields that are present in the BM25 corpus.
+                for key, value in doc.meta.items():
+                    by_id[doc_id].meta.setdefault(key, value)
             for field in ("vector_score", "bm25_score"):
                 if field in doc.meta:
                     score_details[doc_id][field] = float(doc.meta[field])
