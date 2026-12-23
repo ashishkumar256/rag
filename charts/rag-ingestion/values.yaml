@@ -15,6 +15,11 @@ parser:
   servicePort: 8000
   syncInterval: 60
 
+global:
+  rag:
+    framework: ""
+    vectorStore: ""
+
 rag:
   framework: langchain-core
   vectorStore: chroma
