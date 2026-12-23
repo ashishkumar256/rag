@@ -1,4 +1,4 @@
-{{- if eq .Values.vectorStore "qdrant" }}
+{{- if eq .Values.global.vectorStore "qdrant" }}
 apiVersion: v1
 kind: Service
 metadata:
