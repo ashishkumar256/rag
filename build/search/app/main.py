@@ -92,9 +92,9 @@ def ask(request: AskRequest):
                 seen.add(chunk_index)
                 sources.append(Source(
                     file=metadata.get("source_file") or "unknown.pdf",
-                    page=int(metadata.get("page", 0)) + 1,
+                    page_index=int(metadata.get("page", 0)),
                     chunk_index=chunk_index,
-                    excerpt=content[:500],
+                    text=content,
                 ))
         return AskResponse(answer=answer, sources=sources)
     except HTTPException:
