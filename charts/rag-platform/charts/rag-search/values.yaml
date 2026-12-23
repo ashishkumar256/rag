@@ -11,11 +11,6 @@ service:
   type: ClusterIP
   port: 8000
 
-ingestion:
-  # Optional host:port override for an external ingestion service.
-  # Empty uses the in-cluster rag-ingestion Service.
-  host: ""
-
 rag:
   embeddingDim: 384
   collection: eks_runbooks
