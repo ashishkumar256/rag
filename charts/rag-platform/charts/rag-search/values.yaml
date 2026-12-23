@@ -12,8 +12,9 @@ service:
   port: 8000
 
 ingestion:
-  serviceName: rag-ingestion
-  servicePort: 8000
+  # Optional host:port override for an external ingestion service.
+  # Empty uses the in-cluster rag-ingestion Service.
+  host: ""
 
 rag:
   embeddingDim: 384
