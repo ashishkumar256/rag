@@ -16,7 +16,6 @@ parser:
   syncInterval: 60
 
 rag:
-  framework: langchain-core
   embeddingDim: 384
   collection: eks_runbooks
   embeddingModel: BAAI/bge-small-en-v1.5
