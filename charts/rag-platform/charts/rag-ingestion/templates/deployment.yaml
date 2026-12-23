@@ -32,7 +32,7 @@ spec:
             - name: RAG_FRAMEWORK
               value: {{ .Values.rag.framework | quote }}
             - name: VECTOR_STORE
-              value: {{ .Values.rag.vectorStore | quote }}
+              value: {{ (.Values.global.vectorStore | default "chroma") | quote }}
             - name: QDRANT_URL
               value: "http://rag-vectordb-qdrant:6333"
             - name: QDRANT_COLLECTION
