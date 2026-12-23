@@ -1,3 +1,7 @@
+# Vector database selection is shared by the parent chart and application subcharts.
+global:
+  vectorStore: chroma
+
 # Enable or disable each application service independently.
 rag-parser:
   enabled: false
@@ -20,7 +24,6 @@ rag-ingestion:
     syncInterval: 60
   rag:
     framework: langchain-core
-    vectorStore: chroma
     embeddingDim: 384
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
@@ -53,9 +56,6 @@ rag-search:
     model: openai/gpt-oss-120b
   credentials:
     groqApiKey: ""
-
-# Vector database is managed by the parent chart, not rag-ingestion.
-vectorStore: chroma
 
 chroma:
   image:
