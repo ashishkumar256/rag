@@ -17,6 +17,10 @@ runbooks:
   image: registry.k8s.io/git-sync/git-sync:v4.2.3
   existingSecret: ""
 
+global:
+  rag:
+    pdfParser: ""
+
 rag:
   pdfDir: /data/runbooks
   pdfParser: pymupdf4llm
