@@ -53,7 +53,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: {{ include "rag-search.credentialsSecretName" . }}
-                  key: {{ if .Values.credentials.groqApiKey }}GROQ_API_KEY{{ else }}{{ .Values.groq.secretKey }}{{ end }}
+                  key: GROQ_API_KEY
           readinessProbe:
             httpGet:
               path: /health
