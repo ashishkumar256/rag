@@ -17,8 +17,6 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
         app.kubernetes.io/component: ingestion
     spec:
-      securityContext:
-        fsGroup: 10001
       containers:
         - name: ingestion
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
@@ -27,6 +25,10 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            - name: PARSER_API_URL
+              value: "http://{{ .Values.parser.serviceName }}:{{ .Values.parser.servicePort }}"
+            - name: PARSER_SYNC_INTERVAL
+              value: {{ .Values.parser.syncInterval | quote }}
             - name: RAG_FRAMEWORK
               value: {{ .Values.rag.framework | quote }}
             - name: VECTOR_STORE
@@ -45,24 +47,10 @@ spec:
               value: {{ .Values.rag.collection | quote }}
             - name: EMBED_MODEL
               value: {{ .Values.rag.embeddingModel | quote }}
-            - name: PDF_DIR
-              value: {{ .Values.rag.pdfDir | quote }}
             - name: CHUNK_SIZE
               value: {{ .Values.rag.chunkSize | quote }}
             - name: CHUNK_OVERLAP
               value: {{ .Values.rag.chunkOverlap | quote }}
-            - name: PDF_PARSER
-              value: {{ .Values.rag.pdfParser | quote }}
-            - name: PDF_HEADER_MARGIN
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ include "rag-ingestion.fullname" . }}-config
-                  key: PDF_HEADER_MARGIN
-            - name: PDF_FOOTER_MARGIN
-              valueFrom:
-                configMapKeyRef:
-                  name: {{ include "rag-ingestion.fullname" . }}-config
-                  key: PDF_FOOTER_MARGIN
           readinessProbe:
             httpGet:
               path: /health
@@ -77,31 +65,6 @@ spec:
             periodSeconds: 20
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-        - name: runbooks-sync
-          image: {{ .Values.runbooks.image | quote }}
-          args:
-            - --repo={{ .Values.runbooks.repository }}
-            - --ref={{ .Values.runbooks.ref }}
-            - --root=/data
-            - --link=runbooks
-            - --period={{ .Values.runbooks.period }}
-            - --depth=1
-          {{- if .Values.runbooks.existingSecret }}
-          env:
-            - name: GITSYNC_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.runbooks.existingSecret }}
-                  key: GITSYNC_USERNAME
-            - name: GITSYNC_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.runbooks.existingSecret }}
-                  key: GITSYNC_PASSWORD
-          {{- end }}
-          volumeMounts:
-            - name: runbooks
-              mountPath: /data
       initContainers:
         {{- if eq .Values.rag.vectorStore "chroma" }}
         - name: wait-for-chroma
@@ -112,9 +75,6 @@ spec:
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ include "rag-ingestion.fullname" . }}-qdrant {{ .Values.qdrant.service.httpPort }}; do echo waiting for qdrant; sleep 3; done"]
         {{- end }}
-      volumes:
-        - name: runbooks
-          emptyDir: {}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
