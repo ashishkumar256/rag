@@ -53,8 +53,6 @@ spec:
           volumeMounts:
             - name: storage
               mountPath: /qdrant/storage
-          resources:
-            {{- toYaml .Values.qdrant.resources | nindent 12 }}
   volumeClaimTemplates:
     - metadata:
         name: storage
