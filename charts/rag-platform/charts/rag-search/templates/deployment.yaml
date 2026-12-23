@@ -30,7 +30,7 @@ spec:
             - name: RAG_FRAMEWORK
               value: {{ .Values.rag.framework | quote }}
             - name: VECTOR_STORE
-              value: {{ .Values.rag.vectorStore | quote }}
+              value: {{ (.Values.global.vectorStore | default "chroma") | quote }}
             - name: QDRANT_URL
               value: {{ .Values.qdrant.url | quote }}
             - name: QDRANT_COLLECTION
