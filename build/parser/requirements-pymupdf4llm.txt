@@ -1,0 +1,2 @@
+-r requirements.txt
+pymupdf4llm[layout]==1.28.2
