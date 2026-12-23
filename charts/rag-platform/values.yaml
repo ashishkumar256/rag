@@ -51,7 +51,6 @@ chroma:
   persistence:
     size: 10Gi
     storageClassName: ""
-  resources: {}
 
 qdrant:
   image:
@@ -64,4 +63,3 @@ qdrant:
   persistence:
     size: 10Gi
     storageClassName: ""
-  resources: {}
