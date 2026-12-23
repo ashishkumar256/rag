@@ -26,7 +26,7 @@ spec:
               containerPort: 8000
           env:
             - name: PARSER_API_URL
-              value: "http://{{ .Values.parser.serviceName }}:{{ .Values.parser.servicePort }}"
+              value: "http://{{ .Values.parser.host | default "rag-parser:8000" }}"
             - name: PARSER_SYNC_INTERVAL
               value: {{ .Values.parser.syncInterval | quote }}
             - name: RAG_FRAMEWORK
