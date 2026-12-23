@@ -10,6 +10,18 @@ Run from the repository root:
 helm dependency update ./charts/rag-platform
 ```
 
+## Runtime configuration
+
+The umbrella chart exposes shared settings through `global.rag`, which is inherited by all three subcharts:
+
+```bash
+--set global.rag.framework=haystack \\
+--set global.rag.vectorStore=qdrant \\
+--set global.rag.pdfParser=docling
+```
+
+The shared framework setting configures both ingestion and search. The vector-store setting configures both services and conditionally deploys only the selected database. The parser setting configures the parser service.
+
 ## Install all three services
 
 ```bash
