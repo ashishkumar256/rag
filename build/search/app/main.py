@@ -82,12 +82,18 @@ def ask(request: AskRequest):
         for doc in retrieved:
             metadata = doc.metadata if hasattr(doc, "metadata") else doc.meta
             content = doc.page_content if hasattr(doc, "page_content") else doc.content
-            key = (metadata.get("source_file"), int(metadata.get("page", 0)))
-            if key not in seen:
-                seen.add(key)
+            chunk_index = metadata.get("chunk_index")
+            if chunk_index is None:
+                raise ValueError(
+                    "Retrieved chunk is missing chunk_index; re-run ingestion to rebuild the index"
+                )
+            chunk_index = int(chunk_index)
+            if chunk_index not in seen:
+                seen.add(chunk_index)
                 sources.append(Source(
-                    file=key[0] or "unknown.pdf",
-                    page=key[1] + 1,
+                    file=metadata.get("source_file") or "unknown.pdf",
+                    page=int(metadata.get("page", 0)) + 1,
+                    chunk_index=chunk_index,
                     excerpt=content[:500],
                 ))
         return AskResponse(answer=answer, sources=sources)
