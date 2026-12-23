@@ -1,16 +1,29 @@
-# Enable or disable either service independently.
+# Enable or disable each service independently.
+rag-parser:
+  enabled: true
+  image:
+    repository: ashishkumar256/rag-parser
+    tag: "1"
+  rag:
+    pdfParser: pymupdf4llm
+    pdfHeaderMargin: 55
+    pdfFooterMargin: 40
+
 rag-ingestion:
   enabled: true
   image:
     repository: ashishkumar256/rag-ingestion
     tag: "6"
+  parser:
+    serviceName: rag-parser
+    servicePort: 8000
+    syncInterval: 60
   rag:
     framework: langchain-core
     vectorStore: chroma
     embeddingDim: 384
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
-    pdfParser: pymupdf4llm
 
 rag-search:
   enabled: true
