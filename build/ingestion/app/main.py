@@ -50,12 +50,16 @@ def chunk_documents(docs: list[Document]) -> list[Document]:
         separators=["\n## ", "\n### ", "\n", ". ", " ", ""],
     )
     chunks = splitter.split_documents(docs)
-    for index, chunk in enumerate(chunks):
+    document_indexes: dict[str, int] = {}
+    for corpus_index, chunk in enumerate(chunks):
         source = chunk.metadata.get("source_file", "unknown.pdf")
         page = chunk.metadata.get("page", 0)
+        chunk_index = document_indexes.get(source, 0)
+        document_indexes[source] = chunk_index + 1
         digest = hashlib.sha256(chunk.page_content.encode()).hexdigest()[:16]
-        chunk.metadata["chunk_index"] = index
-        chunk.metadata["chunk_id"] = f"{source}:{page}:{index}:{digest}"
+        chunk.metadata["chunk_index"] = chunk_index
+        chunk.metadata["corpus_index"] = corpus_index
+        chunk.metadata["chunk_id"] = f"{source}:{page}:{chunk_index}:{digest}"
     return chunks
 
 def index_runbooks(force: bool = False) -> dict[str, Any]:
