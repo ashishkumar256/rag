@@ -8,6 +8,7 @@ class Source(BaseModel):
     file: str
     page_index: int
     chunk_index: int
+    corpus_index: int
     text: str
     vector_score: float | None = None
     bm25_score: float | None = None
