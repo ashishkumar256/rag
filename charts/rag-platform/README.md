@@ -33,7 +33,7 @@ Keep the framework, vector store, embedding model, embedding dimension, and coll
 --set rag-parser.image.repository=ashishkumar256/rag-parser \
 --set rag-parser.image.tag=1 \
 --set rag-ingestion.image.repository=ashishkumar256/rag-ingestion \
---set rag-ingestion.image.tag=6 \
+--set rag-ingestion.image.tag=7 \
 --set rag-search.image.repository=ashishkumar256/rag-search \
 --set rag-search.image.tag=6
 ```
