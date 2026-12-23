@@ -27,8 +27,6 @@ qdrant:
   port: 6333
 
 groq:
-  existingSecret: rag-groq
-  secretKey: GROQ_API_KEY
   model: openai/gpt-oss-120b
 
 credentials:
