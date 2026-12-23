@@ -1,8 +1,11 @@
-{{- if eq .Values.rag.vectorStore "qdrant" }}
+{{- if eq .Values.vectorStore "qdrant" }}
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "rag-ingestion.fullname" . }}-qdrant
+  name: rag-vectordb-qdrant
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: qdrant
 spec:
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
@@ -18,9 +21,9 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "rag-ingestion.fullname" . }}-qdrant
+  name: rag-vectordb-qdrant
 spec:
-  serviceName: {{ include "rag-ingestion.fullname" . }}-qdrant
+  serviceName: rag-vectordb-qdrant
   replicas: 1
   selector:
     matchLabels:

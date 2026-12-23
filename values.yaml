@@ -1,4 +1,4 @@
-# Enable or disable each service independently.
+# Enable or disable each application service independently.
 rag-parser:
   enabled: false
   image:
@@ -41,11 +41,11 @@ rag-search:
     embeddingModel: BAAI/bge-small-en-v1.5
     topK: 5
   chroma:
-    host: rag-ingestion-chroma
+    host: rag-vectordb-chroma
     port: 8000
   qdrant:
-    url: http://rag-ingestion-qdrant:6333
-    host: rag-ingestion-qdrant
+    url: http://rag-vectordb-qdrant:6333
+    host: rag-vectordb-qdrant
     port: 6333
   groq:
     existingSecret: rag-groq
@@ -53,3 +53,31 @@ rag-search:
     model: openai/gpt-oss-120b
   credentials:
     groqApiKey: ""
+
+# Vector database is managed by the parent chart, not rag-ingestion.
+vectorStore: chroma
+
+chroma:
+  image:
+    repository: chromadb/chroma
+    tag: "0.5.23"
+    pullPolicy: IfNotPresent
+  service:
+    port: 8000
+  persistence:
+    size: 10Gi
+    storageClassName: ""
+  resources: {}
+
+qdrant:
+  image:
+    repository: qdrant/qdrant
+    tag: v1.13.2
+    pullPolicy: IfNotPresent
+  service:
+    httpPort: 6333
+    grpcPort: 6334
+  persistence:
+    size: 10Gi
+    storageClassName: ""
+  resources: {}

@@ -24,12 +24,12 @@ rag:
   topK: 5
 
 chroma:
-  host: rag-ingestion-chroma
+  host: rag-vectordb-chroma
   port: 8000
 
 qdrant:
-  url: http://rag-ingestion-qdrant:6333
-  host: rag-ingestion-qdrant
+  url: http://rag-vectordb-qdrant:6333
+  host: rag-vectordb-qdrant
   port: 6333
 
 groq:

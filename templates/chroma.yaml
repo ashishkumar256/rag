@@ -1,8 +1,11 @@
-{{- if eq .Values.rag.vectorStore "chroma" }}
+{{- if eq .Values.vectorStore "chroma" }}
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "rag-ingestion.fullname" . }}-chroma
+  name: rag-vectordb-chroma
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: chroma
 spec:
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
@@ -15,9 +18,9 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "rag-ingestion.fullname" . }}-chroma
+  name: rag-vectordb-chroma
 spec:
-  serviceName: {{ include "rag-ingestion.fullname" . }}-chroma
+  serviceName: rag-vectordb-chroma
   replicas: 1
   selector:
     matchLabels:
