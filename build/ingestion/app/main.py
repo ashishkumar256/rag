@@ -54,6 +54,7 @@ def chunk_documents(docs: list[Document]) -> list[Document]:
         source = chunk.metadata.get("source_file", "unknown.pdf")
         page = chunk.metadata.get("page", 0)
         digest = hashlib.sha256(chunk.page_content.encode()).hexdigest()[:16]
+        chunk.metadata["chunk_index"] = index
         chunk.metadata["chunk_id"] = f"{source}:{page}:{index}:{digest}"
     return chunks
 
