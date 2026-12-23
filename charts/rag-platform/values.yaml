@@ -1,6 +1,7 @@
 # Vector database selection is shared by the parent chart and application subcharts.
 global:
   vectorStore: chroma
+  ragFramework: langchain-core
 
 # Enable or disable each application service independently.
 rag-parser:
@@ -23,7 +24,6 @@ rag-ingestion:
     servicePort: 8000
     syncInterval: 60
   rag:
-    framework: langchain-core
     embeddingDim: 384
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
