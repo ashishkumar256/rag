@@ -19,9 +19,3 @@ fastembed-haystack
 # Shared vector database, embedding model and hybrid retrieval dependency.
 chromadb==0.5.23
 rank_bm25==0.2.2
-
-# PDF extraction.
-pypdf==5.1.0
-pymupdf==1.28.2
-pymupdf4llm[layout]==1.28.2
-docling==2.159.1
