@@ -10,25 +10,19 @@ image:
 service:
   port: 8000
 
-runbooks:
-  repository: https://github.com/ashishkumar256/rag.git
-  ref: dev
-  period: 60s
-  image: registry.k8s.io/git-sync/git-sync:v4.2.3
-  existingSecret: ""
+parser:
+  serviceName: rag-parser
+  servicePort: 8000
+  syncInterval: 60
 
 rag:
   framework: langchain-core
   vectorStore: chroma
   embeddingDim: 384
-  pdfDir: /data/runbooks
   collection: eks_runbooks
   embeddingModel: BAAI/bge-small-en-v1.5
   chunkSize: 900
   chunkOverlap: 150
-  pdfParser: pymupdf4llm
-  pdfHeaderMargin: 55
-  pdfFooterMargin: 40
 
 chroma:
   image:
