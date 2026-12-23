@@ -9,6 +9,9 @@ class Source(BaseModel):
     page_index: int
     chunk_index: int
     text: str
+    vector_score: float | None = None
+    bm25_score: float | None = None
+    rrf_score: float | None = None
 
 class AskResponse(BaseModel):
     answer: str
