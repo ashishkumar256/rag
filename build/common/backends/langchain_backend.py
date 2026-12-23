@@ -98,12 +98,21 @@ class RAGBackend:
     def retrieve(self, question: str, top_k: int) -> list[Document]:
         if self.vectorstore is None:
             self.vectorstore = self._create_vectorstore()
-        semantic = self.vectorstore.similarity_search(question, k=max(top_k * 3, 15)) if self.vectorstore else []
+        limit = max(top_k * 3, 15)
+        semantic: list[Document] = []
+        if self.vectorstore:
+            for doc, score in self.vectorstore.similarity_search_with_relevance_scores(question, k=limit):
+                doc.metadata["vector_score"] = float(score)
+                semantic.append(doc)
+
         keyword: list[Document] = []
         if self.bm25:
             scores = self.bm25.get_scores(question.lower().split())
             indexes = sorted(range(len(scores)), key=scores.__getitem__, reverse=True)
-            keyword = [self.documents[i] for i in indexes[: max(top_k * 3, 15)]]
+            for index in indexes[:limit]:
+                doc = self.documents[index]
+                doc.metadata["bm25_score"] = float(scores[index])
+                keyword.append(doc)
         return _rrf([semantic, keyword], top_k)
 
     def generate_answer(self, question: str, documents: list[Document]) -> str:
@@ -124,12 +133,23 @@ class RAGBackend:
 def _rrf(rankings: list[list[Document]], top_k: int, rank_constant: int = 60) -> list[Document]:
     scores: dict[str, float] = {}
     by_id: dict[str, Document] = {}
+    score_details: dict[str, dict[str, float | None]] = {}
     for ranking in rankings:
         for rank, doc in enumerate(ranking, start=1):
             doc_id = doc.metadata.get("chunk_id") or hashlib.sha256(doc.page_content.encode()).hexdigest()
             scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (rank_constant + rank)
-            by_id[doc_id] = doc
-    return [by_id[key] for key in sorted(scores, key=scores.get, reverse=True)[:top_k]]
+            if doc_id not in by_id:
+                by_id[doc_id] = doc
+                score_details[doc_id] = {"vector_score": None, "bm25_score": None}
+            for field in ("vector_score", "bm25_score"):
+                if field in doc.metadata:
+                    score_details[doc_id][field] = float(doc.metadata[field])
+    results = []
+    for doc_id in sorted(scores, key=scores.get, reverse=True)[:top_k]:
+        by_id[doc_id].metadata.update(score_details[doc_id])
+        by_id[doc_id].metadata["rrf_score"] = scores[doc_id]
+        results.append(by_id[doc_id])
+    return results
 
 
 def _format_context(documents: list[Document]) -> str:
