@@ -30,7 +30,7 @@ spec:
             - name: PARSER_SYNC_INTERVAL
               value: {{ .Values.parser.syncInterval | quote }}
             - name: RAG_FRAMEWORK
-              value: {{ .Values.rag.framework | quote }}
+              value: {{ (.Values.global.ragFramework | default "langchain-core" ) | quote }}
             - name: VECTOR_STORE
               value: {{ (.Values.global.vectorStore | default "chroma") | quote }}
             - name: QDRANT_URL
