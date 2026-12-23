@@ -13,7 +13,6 @@ from common.schemas import AskRequest, AskResponse, Source
 
 STORE_API_URL = os.getenv("STORE_API_URL", "http://rag-ingestion:8000").rstrip("/")
 TOP_K = int(os.getenv("TOP_K", "5"))
-PDF_DIR = os.getenv("PDF_DIR", "/data/runbooks")
 
 backend = None
 indexed_chunks: list[dict] = []
@@ -66,7 +65,7 @@ def health():
     return {
         "status": "ok", "service": "search",
         "framework": get_framework(), "vector_store": get_vector_store(),
-        "pdf_dir": PDF_DIR, "indexed_chunks": len(indexed_chunks),
+        "indexed_chunks": len(indexed_chunks),
     }
 
 @app.post("/ask", response_model=AskResponse)
@@ -100,7 +99,6 @@ def ask(request: AskRequest):
 @app.get("/documents")
 def documents():
     return {
-        "pdf_directory": PDF_DIR,
         "files": sorted(indexed_files),
         "indexed_chunks": len(indexed_chunks),
     }
