@@ -88,12 +88,22 @@ def ask(request: AskRequest):
                     "Retrieved chunk is missing chunk_index; re-run ingestion to rebuild the index"
                 )
             chunk_index = int(chunk_index)
-            if chunk_index not in seen:
-                seen.add(chunk_index)
+            corpus_index = metadata.get("corpus_index")
+            if corpus_index is None:
+                raise ValueError(
+                    "Retrieved chunk is missing corpus_index; re-run ingestion to rebuild the index"
+                )
+            corpus_index = int(corpus_index)
+            chunk_id = metadata.get("chunk_id") or (
+                metadata.get("source_file"), chunk_index
+            )
+            if chunk_id not in seen:
+                seen.add(chunk_id)
                 sources.append(Source(
                     file=metadata.get("source_file") or "unknown.pdf",
                     page_index=int(metadata.get("page", 0)),
                     chunk_index=chunk_index,
+                    corpus_index=corpus_index,
                     text=content,
                     vector_score=round(float(metadata["vector_score"]), 6) if metadata.get("vector_score") is not None else None,
                     bm25_score=round(float(metadata["bm25_score"]), 6) if metadata.get("bm25_score") is not None else None,
