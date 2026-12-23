@@ -15,6 +15,11 @@ ingestion:
   serviceName: rag-ingestion
   servicePort: 8000
 
+global:
+  rag:
+    framework: ""
+    vectorStore: ""
+
 rag:
   framework: langchain-core
   vectorStore: chroma
