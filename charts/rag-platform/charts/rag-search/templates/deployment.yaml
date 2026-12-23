@@ -26,7 +26,7 @@ spec:
               containerPort: 8000
           env:
             - name: STORE_API_URL
-              value: "http://{{ .Values.ingestion.serviceName }}:{{ .Values.ingestion.servicePort }}"
+              value: "http://{{ .Values.ingestion.host | default "rag-ingestion:8000" }}"
             - name: RAG_FRAMEWORK
               value: {{ (.Values.global.ragFramework | default "langchain-core" ) | quote }}
             - name: VECTOR_STORE
