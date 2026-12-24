@@ -4,7 +4,7 @@ replicaCount: 1
 
 image:
   repository: ashishkumar256/rag-parser
-  tag: "2"
+  tag: "3"
   pullPolicy: IfNotPresent
 
 service:
@@ -20,12 +20,13 @@ runbooks:
   existingSecret: ""
 
 storage:
-  claimName: rag-parsed-data
   parsedDir: /data/parsed
+  accessMode: ReadWriteOnce
+  size: 5Gi
+  storageClassName: ""
 
 rag:
   pdfDir: /data/runbooks
-  pdfParser: pymupdf4llm
   pdfHeaderMargin: 55
   pdfFooterMargin: 40
   scanInterval: 300
