@@ -65,26 +65,32 @@ class RAGBackend:
             print(f"Qdrant collection is not ready yet: {exc}", flush=True)
             return None
 
-    def index_documents(self, documents: list[Document]) -> None:
+    def index_documents(self, documents: list[Document], recreate: bool = False) -> None:
         if self.config["vector_store"] == "chroma":
-            try:
-                self.vectorstore.delete_collection()
-            except Exception:
-                pass
-            self.vectorstore = self._create_vectorstore()
+            if recreate:
+                try:
+                    self.vectorstore.delete_collection()
+                except Exception:
+                    pass
+                self.vectorstore = self._create_vectorstore()
             if documents:
                 ids = [doc.metadata["chunk_id"] for doc in documents]
                 self.vectorstore.add_documents(documents, ids=ids)
         elif documents:
-            self.vectorstore = QdrantVectorStore.from_documents(
-                documents,
-                embedding=self.embeddings,
-                url=self.config["qdrant_url"],
-                collection_name=self.config["qdrant_collection"],
-                force_recreate=True,
-                distance=Distance.COSINE,
-            )
-        else:
+            if recreate:
+                self.vectorstore = QdrantVectorStore.from_documents(
+                    documents,
+                    embedding=self.embeddings,
+                    url=self.config["qdrant_url"],
+                    collection_name=self.config["qdrant_collection"],
+                    force_recreate=True,
+                    distance=Distance.COSINE,
+                )
+            else:
+                if self.vectorstore is None:
+                    self.vectorstore = self._create_vectorstore()
+                self.vectorstore.add_documents(documents)
+        elif recreate:
             self.vectorstore = None
         self.documents = []
         self.bm25 = None
