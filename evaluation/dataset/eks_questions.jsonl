@@ -1,0 +1,1 @@
+{"question":"How many max replicas are allowed for non-prod EKS clusters?","reference":"The maximum allowed replicas for non-production workloads is 1.","expected_sources":[{"file":"10_AWS_EKS_Best_Practices.pdf","page_index":5}]}
