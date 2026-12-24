@@ -121,7 +121,7 @@ def write_jsonl_atomic(path: Path, docs: list[Document]) -> None:
             handle.write(json.dumps({
                 "page_content": doc.page_content,
                 "metadata": doc.metadata,
-            }, ensure_ascii=False) + "\\n")
+            }, ensure_ascii=False) + "\n")
         handle.flush()
         os.fsync(handle.fileno())
     os.replace(temporary, path)
