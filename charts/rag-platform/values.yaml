@@ -3,12 +3,21 @@ global:
   vectorStore: chroma
   ragFramework: langchain-core
 
-# Enable or disable each application service independently.
+# Shared persistent storage for parser output.
+parsedData:
+  enabled: true
+  claimName: rag-parsed-data
+  accessMode: ReadWriteOnce
+  size: 5Gi
+  storageClassName: ""
+
 rag-parser:
   enabled: false
   image:
     repository: ashishkumar256/rag-parser
     tag: "1"
+  storage:
+    claimName: rag-parsed-data
   rag:
     pdfParser: pymupdf4llm
     pdfHeaderMargin: 55
@@ -18,7 +27,10 @@ rag-ingestion:
   enabled: true
   image:
     repository: ashishkumar256/rag-ingestion
-    tag: "6"
+    tag: "7"
+  storage:
+    claimName: rag-parsed-data
+    parsedDir: /data/parsed
   parser:
     syncInterval: 60
   batchSize: 100
