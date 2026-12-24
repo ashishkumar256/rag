@@ -269,7 +269,6 @@ async def periodic_indexing():
     # A short grace period lets the successful probe be recorded before indexing
     # consumes CPU and memory.
     await readiness_event.wait()
-    await asyncio.sleep(5)
     while True:
         try:
             await asyncio.to_thread(index_runbooks)
