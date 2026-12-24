@@ -30,6 +30,7 @@ parser_digest: str | None = None
 last_index: dict[str, Any] = {}
 index_lock = Lock()
 status_lock = Lock()
+readiness_event = asyncio.Event()
 index_status: dict[str, Any] = {
     "status": "idle",
     "stage": "waiting",
@@ -264,6 +265,11 @@ def index_runbooks(force: bool = False) -> dict[str, Any]:
 
 
 async def periodic_indexing():
+    # Wait until Kubernetes has successfully called /health (readiness probe).
+    # A short grace period lets the successful probe be recorded before indexing
+    # consumes CPU and memory.
+    await readiness_event.wait()
+    await asyncio.sleep(5)
     while True:
         try:
             await asyncio.to_thread(index_runbooks)
@@ -291,7 +297,9 @@ app = FastAPI(title="Runbook RAG Ingestion Service", version="6.0.0", lifespan=l
 
 
 @app.get("/health")
-def health():
+async def health():
+    # The first successful health response opens the gate for background indexing.
+    readiness_event.set()
     return {
         "status": "ok",
         "service": "ingestion",
