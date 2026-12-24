@@ -46,11 +46,7 @@ pip install -r requirements.txt
 
 ## Collect responses
 
-The RAG search API must be reachable. For a local port-forward:
-
-~~~bash
-kubectl -n ai port-forward svc/rag-search 8000:8000
-~~~
+The RAG search API must be reachable. With the umbrella chart's default NodePort configuration, use `http://localhost:30802` for the search API. If your cluster is configured differently, pass the appropriate NodePort URL with `--api-url`.
 
 Then, from the repository root:
 
