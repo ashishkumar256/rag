@@ -18,6 +18,10 @@ rag:
   embeddingModel: BAAI/bge-small-en-v1.5
   topK: 5
 
+reranker:
+  enabled: false
+  model: BAAI/bge-reranker-base
+
 chroma:
   host: rag-vectordb-chroma
   port: 8000
@@ -43,7 +47,6 @@ ingress:
         - path: /
           pathType: Prefix
   tls: []
-
 
 nodeSelector: {}
 tolerations: []
