@@ -119,3 +119,15 @@ helm upgrade --install rag-search ./charts/rag-platform/charts/rag-search -n ai
 ```
 
 When installing application charts independently, configure the external parser, ingestion API, and vector database endpoints accordingly. The parent chart's vector database templates are not included in standalone subchart installs.
+
+## NodePort access (single-node/local cluster)
+
+The umbrella chart exposes the three application Services as NodePorts by default. Fixed host ports are:
+
+| Service | NodePort | Local URL |
+|---|---:|---|
+| rag-parser | 30800 | http://localhost:30800 |
+| rag-ingestion | 30801 | http://localhost:30801 |
+| rag-search | 30802 | http://localhost:30802 |
+
+The internal ClusterIP DNS names and service ports remain unchanged, so parser-to-ingestion and ingestion-to-search traffic continues to use the in-cluster Services. The NodePorts are additional access paths. Ensure these ports are free and permitted by the node firewall. If the Kubernetes node runs inside a VM/container, localhost access depends on that environment publishing the node ports to the host.
