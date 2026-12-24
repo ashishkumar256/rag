@@ -77,22 +77,21 @@ class RAGBackend:
                 ids = [doc.metadata["chunk_id"] for doc in documents]
                 self.vectorstore.add_documents(documents, ids=ids)
         elif documents:
-            if recreate:
+            ids = [doc.metadata["chunk_id"] for doc in documents]
+            if self.vectorstore is None:
+                # Create the collection if it does not exist, but never wipe an
+                # existing collection during a normal ingestion/restart.
                 self.vectorstore = QdrantVectorStore.from_documents(
                     documents,
                     embedding=self.embeddings,
                     url=self.config["qdrant_url"],
                     collection_name=self.config["qdrant_collection"],
-                    force_recreate=True,
+                    force_recreate=False,
                     distance=Distance.COSINE,
-                    ids=[doc.metadata["chunk_id"] for doc in documents],
+                    ids=ids,
                 )
             else:
-                if self.vectorstore is None:
-                    self.vectorstore = self._create_vectorstore()
-                self.vectorstore.add_documents(
-                    documents, ids=[doc.metadata["chunk_id"] for doc in documents]
-                )
+                self.vectorstore.add_documents(documents, ids=ids)
         elif recreate:
             self.vectorstore = None
         self.documents = []
