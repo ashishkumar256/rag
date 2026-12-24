@@ -23,6 +23,18 @@ def _request(base_url: str, path: str, method: str = "POST", payload: dict | Non
         raise RuntimeError(f"Qdrant {method} {path} failed ({exc.code}): {detail}") from exc
 
 
+def bm25_index_ready(base_url: str, collection: str) -> bool:
+    """Return whether the collection has BM25 scoring enabled on its content field."""
+    try:
+        info = _request(base_url, f"/collections/{collection}", method="GET")
+    except Exception:
+        return False
+    schema = info.get("result", {}).get("payload_schema", {})
+    current = schema.get("content", {})
+    params = current.get("params", {}) if isinstance(current, dict) else {}
+    return bool(params.get("scoring")) if isinstance(params, dict) else False
+
+
 def ensure_bm25_index(base_url: str, collection: str) -> None:
     """Create/upgrade the content text index using existing payloads; no point rewrite."""
     info = _request(base_url, f"/collections/{collection}", method="GET")
