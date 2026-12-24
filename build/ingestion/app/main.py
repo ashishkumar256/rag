@@ -276,10 +276,8 @@ async def periodic_indexing():
 async def lifespan(_: FastAPI):
     global backend
     backend = create_backend("ingestion")
-    try:
-        await asyncio.to_thread(index_runbooks)
-    except Exception as exc:
-        print(f"Initial indexing deferred: {exc}", flush=True)
+    # Start the API immediately. Initial and periodic indexing run asynchronously
+    # so health/readiness endpoints can respond while embeddings are generated.
     task = asyncio.create_task(periodic_indexing())
     yield
     task.cancel()
