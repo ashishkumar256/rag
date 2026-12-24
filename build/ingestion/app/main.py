@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import os
+import urllib.error
 import urllib.parse
 import urllib.request
 from contextlib import asynccontextmanager
@@ -157,6 +158,47 @@ def chunk_documents(
     return chunks
 
 
+
+def existing_qdrant_chunk_ids() -> set[str]:
+    """Read stable chunk IDs from Qdrant so a restarted ingestion pod avoids re-embedding."""
+    base_url = os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333").rstrip("/")
+    collection = urllib.parse.quote(os.getenv("QDRANT_COLLECTION", COLLECTION), safe="")
+    existing: set[str] = set()
+    offset = None
+    while True:
+        payload: dict[str, Any] = {
+            "limit": 1000,
+            "with_payload": True,
+            "with_vector": False,
+        }
+        if offset is not None:
+            payload["offset"] = offset
+        request = urllib.request.Request(
+            f"{base_url}/collections/{collection}/points/scroll",
+            data=json.dumps(payload).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                result = json.loads(response.read().decode("utf-8")).get("result", {})
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404:
+                return set()
+            raise
+        points = result.get("points", [])
+        for point in points:
+            point_payload = point.get("payload") or {}
+            meta = point_payload.get("meta") or {}
+            chunk_id = meta.get("chunk_id") or point_payload.get("id")
+            if chunk_id:
+                existing.add(str(chunk_id))
+        offset = result.get("next_page_offset")
+        if offset is None or not points:
+            break
+    return existing
+
+
 def _index_runbooks(force: bool = False) -> dict[str, Any]:
     global indexed_chunks, indexed_files, parser_digest, last_index
 
@@ -180,6 +222,10 @@ def _index_runbooks(force: bool = False) -> dict[str, Any]:
 
     chunks: list[Document] = []
     document_indexes: dict[str, int] = {}
+    existing_chunk_ids = (
+        existing_qdrant_chunk_ids() if get_vector_store() == "qdrant" else set()
+    )
+    embeddings_generated = 0
     page_total = 0
     processed_files: set[str] = set()
 
@@ -198,11 +244,20 @@ def _index_runbooks(force: bool = False) -> dict[str, Any]:
             stage="embedding_and_indexing" if chunk_batch else "fetching_and_chunking",
         )
         if chunk_batch:
-            backend.index_documents(chunk_batch, recreate=False)
+            new_chunk_batch = [
+                chunk for chunk in chunk_batch
+                if chunk.metadata.get("chunk_id") not in existing_chunk_ids
+            ]
+            if new_chunk_batch:
+                backend.index_documents(new_chunk_batch, recreate=False)
+                existing_chunk_ids.update(
+                    chunk.metadata.get("chunk_id") for chunk in new_chunk_batch
+                )
+                embeddings_generated += len(new_chunk_batch)
             chunks.extend(chunk_batch)
             update_index_status(
                 chunks_indexed=len(chunks),
-                embeddings_generated=len(chunks),
+                embeddings_generated=embeddings_generated,
             )
 
     if get_vector_store() == "qdrant":
