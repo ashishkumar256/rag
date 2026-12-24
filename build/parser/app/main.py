@@ -139,7 +139,7 @@ def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
                         "page": page_index,
                     },
                 }
-                handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
                 extracted_pages += 1
 
             handle.flush()
@@ -153,6 +153,7 @@ def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
     return {
         "id": document_id(source),
         "sha256": checksum,
+        "parser": PDF_PARSER,
         "pages": extracted_pages,
         "output": output.name,
     }
@@ -173,7 +174,12 @@ def parse_runbooks(force: bool = False) -> dict[str, Any]:
         previous = previous_files.get(source, {})
         output = PARSED_DIR / previous.get("output", output_name(source))
 
-        if (\n            not force\n            and previous_manifest.get("parser") == PDF_PARSER\n            and previous.get("sha256") == checksum\n            and output.is_file()\n        ):
+        if (
+            not force
+            and previous.get("parser") == PDF_PARSER
+            and previous.get("sha256") == checksum
+            and output.is_file()
+        ):
             parsed_files[source] = previous
             total_pages += int(previous.get("pages", 0))
             continue
@@ -226,7 +232,7 @@ async def periodic_parsing() -> None:
                 name: item.get("sha256")
                 for name, item in manifest.get("files", {}).items()
             }
-            if current != known or manifest.get("parser") != PDF_PARSER:
+            parser_changed = any(\n                item.get("parser") != PDF_PARSER\n                for item in manifest.get("files", {}).values()\n            )\n            if current != known or parser_changed or manifest.get("parser") != PDF_PARSER:
                 async with parsing_lock:
                     await asyncio.to_thread(parse_runbooks, False)
         except Exception as exc:
@@ -314,7 +320,7 @@ def document_manifest(doc_id: str):
                 "source_path": source,
                 "sha256": item.get("sha256"),
                 "pages": int(item.get("pages", 0)),
-                "parser": manifest.get("parser", PDF_PARSER),
+                "parser": item.get("parser", manifest.get("parser", PDF_PARSER)),
             }
     raise HTTPException(status_code=404, detail="Document not found")
 
