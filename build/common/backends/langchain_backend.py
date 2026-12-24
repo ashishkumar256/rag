@@ -8,6 +8,7 @@ import chromadb
 from qdrant_client.http.models import Distance
 from langchain_qdrant import QdrantVectorStore
 from fastembed import TextEmbedding
+from fastembed.rerank.cross_encoder import TextCrossEncoder
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
@@ -36,6 +37,11 @@ class RAGBackend:
         self.vectorstore = self._create_vectorstore()
         self.bm25: BM25Okapi | None = None
         self.documents: list[Document] = []
+        self.reranker = None
+        if config.get("service_role") == "search" and config.get("reranker_enabled", False):
+            model_name = config["reranker_model"]
+            print(f"Loading reranker model: {model_name}", flush=True)
+            self.reranker = TextCrossEncoder(model_name=model_name)
 
     def _create_vectorstore(self):
         if self.config["vector_store"] == "chroma":
@@ -113,7 +119,19 @@ class RAGBackend:
                 doc = self.documents[index]
                 doc.metadata["bm25_score"] = float(scores[index])
                 keyword.append(doc)
-        return _rrf([semantic, keyword], top_k)
+
+        # Keep a wider RRF candidate pool; the cross-encoder then refines its order.
+        candidates = _rrf([semantic, keyword], limit)
+        if self.reranker and candidates:
+            rerank_scores = self.reranker.rerank(
+                question, [doc.page_content for doc in candidates]
+            )
+            for doc, score in zip(candidates, rerank_scores):
+                doc.metadata["reranker_score"] = float(score)
+            candidates.sort(
+                key=lambda doc: doc.metadata["reranker_score"], reverse=True
+            )
+        return candidates[:top_k]
 
     def generate_answer(self, question: str, documents: list[Document]) -> str:
         prompt = ChatPromptTemplate.from_messages([
