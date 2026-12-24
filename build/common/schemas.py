@@ -13,6 +13,7 @@ class Source(BaseModel):
     vector_score: float | None = None
     bm25_score: float | None = None
     rrf_score: float | None = None
+    reranker_score: float | None = None
 
 class AskResponse(BaseModel):
     answer: str
