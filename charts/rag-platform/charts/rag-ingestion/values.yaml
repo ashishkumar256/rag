@@ -4,7 +4,7 @@ replicaCount: 1
 
 image:
   repository: ashishkumar256/rag-ingestion
-  tag: "7"
+  tag: "8"
   pullPolicy: IfNotPresent
 
 service:
