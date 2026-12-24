@@ -52,7 +52,7 @@ Then, from the repository root:
 
 ~~~bash
 python evaluation/runner.py \
-  --api-url http://localhost:8000 \
+  --api-url http://localhost:30802 \
   --dataset evaluation/dataset/eks_questions.jsonl \
   --output evaluation/runs/latest.jsonl \
   --top-k 5
