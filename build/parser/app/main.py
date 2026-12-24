@@ -232,7 +232,11 @@ async def periodic_parsing() -> None:
                 name: item.get("sha256")
                 for name, item in manifest.get("files", {}).items()
             }
-            parser_changed = any(\n                item.get("parser") != PDF_PARSER\n                for item in manifest.get("files", {}).values()\n            )\n            if current != known or parser_changed or manifest.get("parser") != PDF_PARSER:
+            parser_changed = any(
+                item.get("parser") != PDF_PARSER
+                for item in manifest.get("files", {}).values()
+            )
+            if current != known or parser_changed or manifest.get("parser") != PDF_PARSER:
                 async with parsing_lock:
                     await asyncio.to_thread(parse_runbooks, False)
         except Exception as exc:
