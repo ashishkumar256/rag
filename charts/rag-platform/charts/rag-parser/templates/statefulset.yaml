@@ -28,6 +28,8 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            - name: PDF_PARSER
+              value: {{ .Values.rag.pdfParser | default "pymupdf" | quote }}
             - name: PDF_DIR
               value: {{ .Values.rag.pdfDir | quote }}
             - name: PARSED_DIR
