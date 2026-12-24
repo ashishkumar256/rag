@@ -94,14 +94,29 @@ async def main_async(args: argparse.Namespace) -> None:
             "retrieved_sources": record.get("retrieved_sources", []),
         }
         metric_inputs = {
-            "user_input": record["user_input"],
-            "response": record["response"],
-            "retrieved_contexts": record["retrieved_contexts"],
-            "reference": record["reference"],
+            "faithfulness": {
+                "user_input": record["user_input"],
+                "response": record["response"],
+                "retrieved_contexts": record["retrieved_contexts"],
+            },
+            "context_precision": {
+                "user_input": record["user_input"],
+                "reference": record["reference"],
+                "retrieved_contexts": record["retrieved_contexts"],
+            },
+            "context_recall": {
+                "user_input": record["user_input"],
+                "reference": record["reference"],
+                "retrieved_contexts": record["retrieved_contexts"],
+            },
+            "factual_correctness": {
+                "response": record["response"],
+                "reference": record["reference"],
+            },
         }
         for name, metric in metrics.items():
             try:
-                score = await metric.ascore(**metric_inputs)
+                score = await metric.ascore(**metric_inputs[name])
                 row[name] = score.value
                 row[f"{name}_reason"] = score.reason
             except Exception as exc:
