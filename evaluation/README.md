@@ -28,7 +28,7 @@ One JSON object per line:
 
 - question: question sent to the RAG API.
 - reference: manually verified reference answer. Ragas uses this for retrieval and factual-correctness evaluation.
-- expected_sources: optional expected source locations. Retained in the collected run for citation/source checks; it is not currently used as a Ragas metric input.
+- expected_sources: optional expected source locations. Used by the scorer for separate, deterministic source-location metrics; it is not passed to Ragas.
 
 Do not treat automatically generated answers as ground truth. Expand the starter dataset with manually reviewed questions, answers, and source locations. Include answerable, multi-document, numeric, paraphrased, and unanswerable questions.
 
@@ -92,13 +92,24 @@ The initial metrics are:
 | Context Recall | Whether retrieved contexts cover the reference answer |
 | Factual Correctness | Whether the generated answer agrees with the reference answer |
 
-These are LLM-judge estimates, not deterministic truth. Review low-scoring cases manually. Metric scores are not probabilities of correctness.
+These are LLM-judge estimates, not deterministic truth. In particular, Context Precision is rank-sensitive: a relevant chunk ranked first can produce a high score even when irrelevant chunks follow it. It does not mean every retrieved chunk is relevant.
+
+The CSV also includes deterministic source-location checks when expected_sources are provided:
+
+| Field | Meaning |
+|---|---|
+| source_hit_at_k | 1 if at least one expected PDF page was retrieved; otherwise 0 |
+| source_precision_at_k | Fraction of retrieved chunks whose PDF and page match an expected source |
+| source_recall_at_k | Fraction of expected PDF pages that were retrieved |
+| source_matches | Per-result rank, PDF, page_index, and whether it matched an expected source |
+
+These checks compare exact PDF filename + zero-based page_index. They validate source locations, not whether every passage is semantically useful. Review low-scoring cases manually.
 
 ## Important limitations
 
 - The starter dataset contains one example only. Build a manually reviewed 50–100 question benchmark before drawing conclusions.
 - The initial runner evaluates the answer and contexts returned by the existing /ask endpoint; it does not call parser or ingestion directly.
-- Expected citation/source validation is retained in the raw run but is not yet a Ragas metric. It should be reported separately by comparing returned file and page_index with expected_sources.
+- Source-location metrics are separate from Ragas and compare exact returned file and page_index values with expected_sources. They do not assess semantic relevance of each chunk.
 - Unanswerable questions need a clear expected abstention policy. Include them in the dataset, but review their scores separately because reference-based retrieval metrics assume a reference answer.
 - The Ragas judge uses Groq, so evaluation consumes API quota and may be rate-limited.
 
