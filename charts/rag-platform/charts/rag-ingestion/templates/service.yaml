@@ -5,11 +5,12 @@ metadata:
   labels:
     {{- include "rag-ingestion.labels" . | nindent 4 }}
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: ingestion
   ports:
     - name: http
       port: {{ .Values.service.port }}
+      nodePort: {{ .Values.service.nodePort }}
       targetPort: http
