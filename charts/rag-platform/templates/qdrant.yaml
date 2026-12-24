@@ -7,6 +7,7 @@ metadata:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: qdrant
 spec:
+  type: {{ .Values.qdrant.service.type }}
   selector:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: qdrant
@@ -14,9 +15,15 @@ spec:
     - name: http
       port: {{ .Values.qdrant.service.httpPort }}
       targetPort: http
+      {{- if and (eq .Values.qdrant.service.type "NodePort") .Values.qdrant.service.httpNodePort }}
+      nodePort: {{ .Values.qdrant.service.httpNodePort }}
+      {{- end }}
     - name: grpc
       port: {{ .Values.qdrant.service.grpcPort }}
       targetPort: grpc
+      {{- if and (eq .Values.qdrant.service.type "NodePort") .Values.qdrant.service.grpcNodePort }}
+      nodePort: {{ .Values.qdrant.service.grpcNodePort }}
+      {{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
