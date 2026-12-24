@@ -7,6 +7,8 @@ import asyncio
 import csv
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 from openai import AsyncOpenAI
@@ -36,6 +38,28 @@ def read_records(path: Path) -> list[dict]:
     if not records:
         raise ValueError(f"No collected records found in {path}")
     return records
+
+
+def collect_if_missing(args: argparse.Namespace) -> None:
+    if args.input.is_file():
+        return
+
+    runner = Path(__file__).with_name("runner.py")
+    command = [
+        sys.executable, str(runner),
+        "--api-url", args.api_url,
+        "--output", str(args.input),
+        "--top-k", str(args.top_k),
+        "--timeout", str(args.timeout),
+    ]
+    print(f"Collected run not found: {args.input}", flush=True)
+    print("Running the RAG response collector first...", flush=True)
+    try:
+        subprocess.run(command, check=True)
+    except subprocess.CalledProcessError as exc:
+        raise SystemExit(
+            "RAG response collection failed. Check rag-search availability and retry."
+        ) from exc
 
 
 async def main_async(args: argparse.Namespace) -> None:
@@ -116,7 +140,16 @@ def main() -> None:
                         default=Path(__file__).parent / "runs/latest.jsonl")
     parser.add_argument("--output", type=Path,
                         default=Path(__file__).parent / "reports/latest.csv")
+    parser.add_argument("--api-url", default="http://localhost:30802",
+                        help="rag-search API URL used only when the input file is missing")
+    parser.add_argument("--top-k", type=int, default=5,
+                        help="number of retrieved chunks when collecting a new run")
+    parser.add_argument("--timeout", type=int, default=120,
+                        help="RAG API request timeout in seconds")
     args = parser.parse_args()
+    if args.top_k < 1:
+        parser.error("--top-k must be at least 1")
+    collect_if_missing(args)
     asyncio.run(main_async(args))
 
 
