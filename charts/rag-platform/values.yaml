@@ -15,7 +15,7 @@ rag-parser:
   enabled: false
   image:
     repository: ashishkumar256/rag-parser
-    tag: "1"
+    tag: "2"
   storage:
     claimName: rag-parsed-data
   rag:
@@ -27,7 +27,7 @@ rag-ingestion:
   enabled: true
   image:
     repository: ashishkumar256/rag-ingestion
-    tag: "7"
+    tag: "8"
   storage:
     claimName: rag-parsed-data
     parsedDir: /data/parsed
