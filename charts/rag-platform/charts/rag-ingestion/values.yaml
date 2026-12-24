@@ -8,7 +8,9 @@ image:
   pullPolicy: IfNotPresent
 
 service:
+  type: NodePort
   port: 8000
+  nodePort: 30801
 
 parser:
   syncInterval: 60
