@@ -34,10 +34,9 @@ Do not treat automatically generated answers as ground truth. Expand the starter
 
 ## Install
 
-Use a Python virtual environment. Python 3.11 is recommended.
+Run all commands from this `evaluation/` directory. Use a Python virtual environment. Python 3.11 is recommended.
 
 ~~~bash
-cd evaluation
 python -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
@@ -46,17 +45,19 @@ pip install -r requirements.txt
 
 ## Collect responses
 
-The RAG search API must be reachable. With the umbrella chart's default NodePort configuration, use `http://localhost:30802` for the search API. If your cluster is configured differently, pass the appropriate NodePort URL with `--api-url`.
-
-Then, from the repository root:
+The RAG search API must be reachable. The collector defaults to the umbrella chart's search NodePort, `http://localhost:30802`. Run from the `evaluation/` directory:
 
 ~~~bash
-python evaluation/runner.py \
-  --api-url http://localhost:30802 \
-  --dataset evaluation/dataset/eks_questions.jsonl \
-  --output evaluation/runs/latest.jsonl \
-  --top-k 5
+python runner.py
 ~~~
+
+Optional arguments:
+
+~~~bash
+python runner.py --api-url http://localhost:30802 --top-k 5
+~~~
+
+By default, the dataset is read from `dataset/eks_questions.jsonl` and the collected run is written to `runs/latest.jsonl`. The output directory is created automatically.
 
 The collector stores the full retrieved text and source metadata (file, page_index, chunk_index, corpus_index, and retrieval scores). Keep run files with experiment results so later configurations can be compared.
 
@@ -69,10 +70,10 @@ export GROQ_API_KEY="your-groq-api-key"
 # Optional:
 export RAGAS_MODEL="openai/gpt-oss-120b"
 
-python evaluation/score.py \
-  --input evaluation/runs/latest.jsonl \
-  --output evaluation/reports/latest.csv
+python score.py
 ~~~
+
+By default, the scorer reads `runs/latest.jsonl` and writes `reports/latest.csv`. Both paths are relative to this evaluation directory. The report directory is created automatically.
 
 The initial metrics are:
 
