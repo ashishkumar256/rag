@@ -12,6 +12,10 @@ service:
   port: 8000
   nodePort: 30801
 
+storage:
+  claimName: rag-parsed-data
+  parsedDir: /data/parsed
+
 parser:
   syncInterval: 60
 
@@ -24,7 +28,6 @@ rag:
   embeddingModel: BAAI/bge-small-en-v1.5
   chunkSize: 900
   chunkOverlap: 150
-
 
 nodeSelector: {}
 tolerations: []
