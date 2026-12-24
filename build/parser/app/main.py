@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-import fitz
 from fastapi import FastAPI, HTTPException, Query
 
 PDF_PARSER = os.getenv("PDF_PARSER", os.getenv("BUILT_PDF_PARSER", "pymupdf")).strip().lower()
@@ -79,6 +78,8 @@ def write_manifest_atomic(manifest: dict[str, Any]) -> None:
 def extract_pdf_pages(pdf_path: Path) -> list[tuple[int, str]]:
     """Extract page text using the parser selected through PDF_PARSER."""
     if PDF_PARSER == "pymupdf":
+        import fitz
+
         pages = []
         with fitz.open(pdf_path) as pdf:
             for page_index, page in enumerate(pdf):
