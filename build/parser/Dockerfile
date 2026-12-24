@@ -43,8 +43,8 @@ COPY --chown=10001:10001 parser/app/ ./app/
 # The parsed-data PVC is mounted here. Create the mount point in the image
 # so containerd does not need to create it in a read-only container rootfs.
 RUN useradd --uid 10001 --create-home appuser \
-    && mkdir -p /data/parsed \
-    && chown -R 10001:10001 /app /data
+    && mkdir -p /data-parsed \
+    && chown -R 10001:10001 /app /data-parsed
 
 USER 10001
 
