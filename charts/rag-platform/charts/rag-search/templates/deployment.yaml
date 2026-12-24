@@ -47,6 +47,10 @@ spec:
               value: {{ .Values.rag.embeddingModel | quote }}
             - name: TOP_K
               value: {{ .Values.rag.topK | quote }}
+            - name: RERANKER_ENABLED
+              value: {{ .Values.reranker.enabled | quote }}
+            - name: RERANKER_MODEL
+              value: {{ .Values.reranker.model | quote }}
             - name: GROQ_MODEL
               value: {{ .Values.groq.model | quote }}
             - name: GROQ_API_KEY
