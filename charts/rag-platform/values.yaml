@@ -61,8 +61,11 @@ qdrant:
     tag: v1.13.2
     pullPolicy: IfNotPresent
   service:
+    type: NodePort
     httpPort: 6333
     grpcPort: 6334
+    httpNodePort: 30633
+    grpcNodePort: 30634
   persistence:
     size: 10Gi
     storageClassName: ""
