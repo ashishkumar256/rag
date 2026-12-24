@@ -25,10 +25,8 @@ spec:
             - name: http
               containerPort: 8000
           env:
-            - name: PARSER_API_URL
-              value: "http://{{ .Values.parser.host | default "rag-parser:8000" }}"
-            - name: PARSER_SYNC_INTERVAL
-              value: {{ .Values.parser.syncInterval | quote }}
+            - name: PARSED_DIR
+              value: {{ .Values.storage.parsedDir | quote }}
             - name: INDEX_BATCH_SIZE
               value: {{ .Values.batchSize | default 100 | int | quote }}
             - name: RAG_FRAMEWORK
@@ -53,6 +51,10 @@ spec:
               value: {{ .Values.rag.chunkSize | quote }}
             - name: CHUNK_OVERLAP
               value: {{ .Values.rag.chunkOverlap | quote }}
+          volumeMounts:
+            - name: parsed-data
+              mountPath: {{ .Values.storage.parsedDir | quote }}
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /health
@@ -65,6 +67,10 @@ spec:
               port: http
             initialDelaySeconds: 60
             periodSeconds: 20
+      volumes:
+        - name: parsed-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.storage.claimName }}
       initContainers:
         {{- if eq (.Values.global.vectorStore | default "chroma") "chroma" }}
         - name: wait-for-chroma
