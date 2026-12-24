@@ -8,8 +8,9 @@ image:
   pullPolicy: IfNotPresent
 
 service:
-  type: ClusterIP
+  type: NodePort
   port: 8000
+  nodePort: 30802
 
 rag:
   embeddingDim: 384
