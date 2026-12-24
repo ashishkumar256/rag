@@ -15,6 +15,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_groq import ChatGroq
 from rank_bm25 import BM25Okapi
+from common.qdrant_hybrid import qdrant_hybrid_search
 
 
 class FastEmbedAdapter(Embeddings):
@@ -110,9 +111,32 @@ class RAGBackend:
         self.bm25 = BM25Okapi(tokenized) if tokenized else None
 
     def retrieve(self, question: str, top_k: int) -> list[Document]:
+        limit = max(top_k * 3, 15)
+        if self.config["vector_store"] == "qdrant":
+            query_vector = self.embeddings.embed_query(question)
+            dense_points, keyword_points = qdrant_hybrid_search(
+                self.config["qdrant_url"],
+                self.config["qdrant_collection"],
+                query_vector,
+                question,
+                limit,
+            )
+            semantic = [_qdrant_document(point, "vector_score") for point in dense_points]
+            keyword = [_qdrant_document(point, "bm25_score") for point in keyword_points]
+            candidates = _rrf([semantic, keyword], limit)
+            if self.reranker and candidates:
+                rerank_scores = self.reranker.rerank(
+                    question, [doc.page_content for doc in candidates]
+                )
+                for doc, score in zip(candidates, rerank_scores):
+                    doc.metadata["reranker_score"] = float(score)
+                candidates.sort(
+                    key=lambda doc: doc.metadata["reranker_score"], reverse=True
+                )
+            return candidates[:top_k]
+
         if self.vectorstore is None:
             self.vectorstore = self._create_vectorstore()
-        limit = max(top_k * 3, 15)
         semantic: list[Document] = []
         if self.vectorstore:
             for doc, score in self.vectorstore.similarity_search_with_relevance_scores(question, k=limit):
@@ -154,6 +178,15 @@ class RAGBackend:
         )
         result = (prompt | llm).invoke({"question": question, "context": context})
         return str(result.content)
+
+
+
+def _qdrant_document(point: dict[str, Any], score_field: str) -> Document:
+    payload = point.get("payload") or {}
+    metadata = dict(payload.get("meta") or {})
+    metadata.setdefault("chunk_id", metadata.get("chunk_id") or payload.get("id") or str(point.get("id")))
+    metadata[score_field] = float(point.get("score", 0.0))
+    return Document(page_content=payload.get("content") or "", metadata=metadata)
 
 
 def _rrf(rankings: list[list[Document]], top_k: int, rank_constant: int = 60) -> list[Document]:
