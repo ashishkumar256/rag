@@ -8,7 +8,9 @@ image:
   pullPolicy: IfNotPresent
 
 service:
+  type: NodePort
   port: 8000
+  nodePort: 30800
 
 runbooks:
   repository: https://github.com/ashishkumar256/rag.git
