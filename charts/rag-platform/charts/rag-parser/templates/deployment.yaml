@@ -29,6 +29,8 @@ spec:
           env:
             - name: PDF_DIR
               value: {{ .Values.rag.pdfDir | quote }}
+            - name: PARSED_DIR
+              value: {{ .Values.storage.parsedDir | quote }}
             - name: PDF_PARSER
               value: {{ .Values.rag.pdfParser | quote }}
             - name: PARSER_SCAN_INTERVAL
@@ -47,6 +49,8 @@ spec:
             - name: runbooks
               mountPath: /data
               readOnly: true
+            - name: parsed-data
+              mountPath: {{ .Values.storage.parsedDir | quote }}
           readinessProbe:
             httpGet:
               path: /health
@@ -87,6 +91,9 @@ spec:
       volumes:
         - name: runbooks
           emptyDir: {}
+        - name: parsed-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.storage.claimName }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
