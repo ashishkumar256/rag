@@ -40,6 +40,49 @@ def read_records(path: Path) -> list[dict]:
     return records
 
 
+def evaluate_sources(expected_sources: list[dict], retrieved_sources: list[dict]) -> dict:
+    """Compare retrieved PDF pages with the manually reviewed expected PDF pages."""
+    expected = {
+        (item.get("file"), item.get("page_index"))
+        for item in expected_sources
+        if item.get("file") is not None and item.get("page_index") is not None
+    }
+    retrieved = [
+        (item.get("file"), item.get("page_index"))
+        for item in retrieved_sources
+    ]
+
+    if not expected:
+        return {
+            "source_hit_at_k": None,
+            "source_precision_at_k": None,
+            "source_recall_at_k": None,
+            "source_matches": [],
+        }
+
+    matched = [source in expected for source in retrieved]
+    unique_retrieved = set(retrieved)
+    matching_unique = unique_retrieved & expected
+    return {
+        "source_hit_at_k": int(bool(matching_unique)),
+        "source_precision_at_k": (
+            sum(matched) / len(retrieved) if retrieved else 0.0
+        ),
+        "source_recall_at_k": len(matching_unique) / len(expected),
+        "source_matches": [
+            {
+                "rank": rank,
+                "file": source.get("file"),
+                "page_index": source.get("page_index"),
+                "matches_expected": (
+                    (source.get("file"), source.get("page_index")) in expected
+                ),
+            }
+            for rank, source in enumerate(retrieved_sources, 1)
+        ],
+    }
+
+
 def collect_if_missing(args: argparse.Namespace) -> None:
     if args.input.is_file():
         return
@@ -87,11 +130,18 @@ async def main_async(args: argparse.Namespace) -> None:
     results = []
     for index, record in enumerate(records, 1):
         print(f"[{index}/{len(records)}] Scoring: {record['user_input']}", flush=True)
+        retrieved_sources = record.get("retrieved_sources", [])
+        source_metrics = evaluate_sources(
+            record.get("expected_sources", []),
+            retrieved_sources,
+        )
         row = {
             "user_input": record["user_input"],
             "response": record["response"],
             "reference": record["reference"],
-            "retrieved_sources": record.get("retrieved_sources", []),
+            "retrieved_sources": retrieved_sources,
+            "expected_sources": record.get("expected_sources", []),
+            **source_metrics,
         }
         metric_inputs = {
             "faithfulness": {
@@ -133,12 +183,15 @@ async def main_async(args: argparse.Namespace) -> None:
         "context_recall_reason", "factual_correctness_reason",
         "faithfulness_error", "context_precision_error",
         "context_recall_error", "factual_correctness_error",
-        "retrieved_sources",
+        "source_hit_at_k", "source_precision_at_k", "source_recall_at_k",
+        "expected_sources", "source_matches", "retrieved_sources",
     ]
     with args.output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         for row in results:
+            row["expected_sources"] = json.dumps(row["expected_sources"], ensure_ascii=False)
+            row["source_matches"] = json.dumps(row["source_matches"], ensure_ascii=False)
             row["retrieved_sources"] = json.dumps(row["retrieved_sources"], ensure_ascii=False)
             writer.writerow(row)
 
@@ -147,6 +200,10 @@ async def main_async(args: argparse.Namespace) -> None:
         values = [row[name] for row in results if isinstance(row.get(name), (int, float))]
         average = sum(values) / len(values) if values else None
         print(f"{name}: {average:.4f}" if average is not None else f"{name}: no scores")
+    for name in ("source_hit_at_k", "source_precision_at_k", "source_recall_at_k"):
+        values = [row[name] for row in results if isinstance(row.get(name), (int, float))]
+        average = sum(values) / len(values) if values else None
+        print(f"{name}: {average:.4f}" if average is not None else f"{name}: no expected sources")
 
 
 def main() -> None:
