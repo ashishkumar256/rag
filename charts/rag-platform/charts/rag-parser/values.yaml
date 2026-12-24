@@ -20,7 +20,7 @@ runbooks:
   existingSecret: ""
 
 storage:
-  parsedDir: /data/parsed
+  parsedDir: /data-parsed
   accessMode: ReadWriteOnce
   size: 5Gi
   storageClassName: ""
