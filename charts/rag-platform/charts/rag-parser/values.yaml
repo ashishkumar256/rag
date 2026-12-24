@@ -26,6 +26,7 @@ storage:
   storageClassName: ""
 
 rag:
+  pdfParser: pymupdf
   pdfDir: /data/runbooks
   pdfHeaderMargin: 55
   pdfFooterMargin: 40
