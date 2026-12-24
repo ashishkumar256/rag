@@ -5,6 +5,8 @@ import os
 import urllib.parse
 import urllib.request
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from threading import Lock
 from typing import Any, Iterator
 
 from fastapi import FastAPI, HTTPException
@@ -26,6 +28,37 @@ indexed_chunks: list[Document] = []
 indexed_files: set[str] = set()
 parser_digest: str | None = None
 last_index: dict[str, Any] = {}
+index_lock = Lock()
+status_lock = Lock()
+index_status: dict[str, Any] = {
+    "status": "idle",
+    "stage": "waiting",
+    "started_at": None,
+    "completed_at": None,
+    "error": None,
+    "files_total": 0,
+    "files_processed": 0,
+    "pages_total": 0,
+    "pages_processed": 0,
+    "chunks_generated": 0,
+    "chunks_indexed": 0,
+    "embeddings_generated": 0,
+    "collection": COLLECTION,
+}
+
+
+def update_index_status(**updates: Any) -> None:
+    with status_lock:
+        index_status.update(updates)
+
+
+def get_index_status() -> dict[str, Any]:
+    with status_lock:
+        return dict(index_status)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
 
 def parser_get(path: str) -> dict[str, Any]:
@@ -122,26 +155,50 @@ def chunk_documents(
     return chunks
 
 
-def index_runbooks(force: bool = False) -> dict[str, Any]:
+def _index_runbooks(force: bool = False) -> dict[str, Any]:
     global indexed_chunks, indexed_files, parser_digest, last_index
 
     manifest = read_parser_manifest()
     digest = corpus_digest(manifest)
+    files_total = len(manifest.get("files", {}))
+    pages_total = sum(
+        int(item.get("pages", 0)) for item in manifest.get("files", {}).values()
+    )
+    update_index_status(
+        stage="fetching_and_chunking",
+        files_total=files_total,
+        pages_total=pages_total,
+        collection=COLLECTION,
+    )
     if not force and digest == parser_digest:
         return last_index
 
     chunks: list[Document] = []
     document_indexes: dict[str, int] = {}
     page_total = 0
+    processed_files: set[str] = set()
 
     # Stable chunk IDs make replay safe. Never recreate the vector collection
     # just because this process restarted or the parser corpus changed.
     for page_batch in iter_page_batches(INDEX_BATCH_SIZE, manifest):
         chunk_batch = chunk_documents(page_batch, document_indexes, len(chunks))
         page_total += len(page_batch)
+        processed_files.update(
+            doc.metadata.get("source_file", "unknown.pdf") for doc in page_batch
+        )
+        update_index_status(
+            files_processed=len(processed_files),
+            pages_processed=page_total,
+            chunks_generated=len(chunks) + len(chunk_batch),
+            stage="embedding_and_indexing" if chunk_batch else "fetching_and_chunking",
+        )
         if chunk_batch:
             backend.index_documents(chunk_batch, recreate=False)
             chunks.extend(chunk_batch)
+            update_index_status(
+                chunks_indexed=len(chunks),
+                embeddings_generated=len(chunks),
+            )
 
     indexed_chunks = chunks
     indexed_files = set(manifest.get("files", {}))
@@ -157,6 +214,53 @@ def index_runbooks(force: bool = False) -> dict[str, Any]:
         "batch_size": INDEX_BATCH_SIZE,
     }
     return last_index
+
+
+
+def index_runbooks(force: bool = False) -> dict[str, Any]:
+    if not index_lock.acquire(blocking=False):
+        return get_index_status()
+
+    now = utc_now()
+    update_index_status(
+        status="running",
+        stage="starting",
+        started_at=now,
+        completed_at=None,
+        error=None,
+        files_total=0,
+        files_processed=0,
+        pages_total=0,
+        pages_processed=0,
+        chunks_generated=0,
+        chunks_indexed=0,
+        embeddings_generated=0,
+        collection=COLLECTION,
+    )
+    try:
+        result = _index_runbooks(force=force)
+        current = get_index_status()
+        update_index_status(
+            status="completed",
+            stage="completed",
+            completed_at=utc_now(),
+            files_processed=current["files_total"],
+            pages_processed=current["pages_total"],
+            chunks_generated=result.get("chunks", current["chunks_generated"]),
+            chunks_indexed=result.get("chunks", current["chunks_indexed"]),
+            embeddings_generated=result.get("chunks", current["embeddings_generated"]),
+        )
+        return result
+    except Exception as exc:
+        update_index_status(
+            status="failed",
+            stage="failed",
+            completed_at=utc_now(),
+            error=str(exc),
+        )
+        raise
+    finally:
+        index_lock.release()
 
 
 async def periodic_indexing():
@@ -209,6 +313,11 @@ def corpus():
             for doc in indexed_chunks
         ]
     }
+
+
+@app.get("/index/status")
+def index_status_endpoint():
+    return get_index_status()
 
 
 @app.post("/index")
