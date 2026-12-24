@@ -4,6 +4,7 @@ import hashlib
 from typing import Any
 
 import chromadb
+from fastembed.rerank.cross_encoder import TextCrossEncoder
 from haystack_integrations.components.retrievers.qdrant import QdrantEmbeddingRetriever
 from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
 from haystack import Document as HaystackDocument
@@ -42,6 +43,11 @@ class RAGBackend:
         self.bm25: BM25Okapi | None = None
         self.documents: list[HaystackDocument] = []
         self.generator = None
+        self.reranker = None
+        if config.get("service_role") == "search" and config.get("reranker_enabled", False):
+            model_name = config["reranker_model"]
+            print(f"Loading reranker model: {model_name}", flush=True)
+            self.reranker = TextCrossEncoder(model_name=model_name)
 
     def _create_store(self):
         if self.config["vector_store"] == "chroma":
@@ -139,7 +145,19 @@ class RAGBackend:
                 doc = self.documents[index]
                 doc.meta["bm25_score"] = float(scores[index])
                 keyword.append(doc)
-        return _rrf([semantic, keyword], top_k)
+
+        # Keep a wider RRF candidate pool; the cross-encoder then refines its order.
+        candidates = _rrf([semantic, keyword], limit)
+        if self.reranker and candidates:
+            rerank_scores = self.reranker.rerank(
+                question, [doc.content for doc in candidates]
+            )
+            for doc, score in zip(candidates, rerank_scores):
+                doc.meta["reranker_score"] = float(score)
+            candidates.sort(
+                key=lambda doc: doc.meta["reranker_score"], reverse=True
+            )
+        return candidates[:top_k]
 
     def generate_answer(self, question: str, documents: list[HaystackDocument]) -> str:
         context = "\n\n".join(
@@ -186,3 +204,5 @@ def _rrf(rankings: list[list[HaystackDocument]], top_k: int, rank_constant: int 
         by_id[doc_id].meta["rrf_score"] = scores[doc_id]
         results.append(by_id[doc_id])
     return results
+
+
