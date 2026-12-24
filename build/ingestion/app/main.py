@@ -18,6 +18,7 @@ CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "900"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "150"))
 COLLECTION = os.getenv("CHROMA_COLLECTION", "eks_runbooks")
 SYNC_INTERVAL = int(os.getenv("PARSER_SYNC_INTERVAL", "60"))
+INDEX_BATCH_SIZE = max(1, int(os.getenv("INDEX_BATCH_SIZE", "100")))
 
 backend = None
 indexed_chunks: list[Document] = []
@@ -43,15 +44,15 @@ def fetch_parsed_pages() -> tuple[list[Document], str]:
     ]
     return pages, digest
 
-def chunk_documents(docs: list[Document]) -> list[Document]:
+def chunk_documents(docs: list[Document], document_indexes: dict[str, int], corpus_offset: int) -> list[Document]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=CHUNK_SIZE,
         chunk_overlap=CHUNK_OVERLAP,
         separators=["\n## ", "\n### ", "\n", ". ", " ", ""],
     )
     chunks = splitter.split_documents(docs)
-    document_indexes: dict[str, int] = {}
-    for corpus_index, chunk in enumerate(chunks):
+    for batch_index, chunk in enumerate(chunks):
+        corpus_index = corpus_offset + batch_index
         source = chunk.metadata.get("source_file", "unknown.pdf")
         page = chunk.metadata.get("page", 0)
         chunk_index = document_indexes.get(source, 0)
@@ -68,8 +69,13 @@ def index_runbooks(force: bool = False) -> dict[str, Any]:
     if not force and digest == parser_digest:
         return last_index
 
-    chunks = chunk_documents(pages)
-    backend.index_documents(chunks)
+    chunks: list[Document] = []
+    document_indexes: dict[str, int] = {}
+    for offset in range(0, len(pages), INDEX_BATCH_SIZE):
+        page_batch = pages[offset : offset + INDEX_BATCH_SIZE]
+        chunk_batch = chunk_documents(page_batch, document_indexes, len(chunks))
+        backend.index_documents(chunk_batch, recreate=(offset == 0))
+        chunks.extend(chunk_batch)
     indexed_chunks = chunks
     indexed_files = {
         doc.metadata.get("source_file", "unknown.pdf") for doc in pages
