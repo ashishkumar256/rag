@@ -38,6 +38,24 @@ The ingestion and search services use these shared values. Do not set separate f
 
 ChromaDB is exposed internally as `rag-vectordb-chroma:8000`; Qdrant is exposed as `rag-vectordb-qdrant:6333` (HTTP) and `:6334` (gRPC). Persistence, image, and storage-class settings are configured at the parent level under `chroma` and `qdrant`.
 
+## Configure the reranker
+
+The search service uses a cross-encoder after hybrid retrieval and RRF. RRF supplies a candidate pool (at least 15 chunks); the reranker scores those candidates against the question and the search service passes the highest-ranked `topK` chunks to the LLM.
+
+The umbrella chart enables reranking by default with `BAAI/bge-reranker-base`. The model is downloaded by FastEmbed when the search service starts; it is not baked into the Docker image. This model download is approximately 1 GB.
+
+Override or disable it with:
+
+```bash
+--set rag-search.reranker.enabled=true \
+--set rag-search.reranker.model=BAAI/bge-reranker-base
+
+# Disable reranking and retain the previous RRF-only ordering:
+--set rag-search.reranker.enabled=false
+```
+
+The `/ask` response includes `reranker_score` for each returned source when reranking is enabled. Reranker scores are relevance scores, not probabilities.
+
 ## Build a parser image with one PDF engine
 
 The parser Dockerfile installs only the selected PDF engine. Supported build arguments are `docling`, `pymupdf4llm`, and `pymupdf`. The default is `pymupdf4llm`.
