@@ -19,6 +19,7 @@ from haystack_integrations.components.embedders.fastembed import (
 from haystack_integrations.components.retrievers.chroma import ChromaEmbeddingRetriever
 from haystack_integrations.document_stores.chroma import ChromaDocumentStore
 from rank_bm25 import BM25Okapi
+from common.qdrant_hybrid import qdrant_hybrid_search
 
 
 class RAGBackend:
@@ -124,6 +125,26 @@ class RAGBackend:
     def retrieve(self, question: str, top_k: int) -> list[HaystackDocument]:
         query_embedding = self.query_embedder.run(text=question)["embedding"]
         limit = max(top_k * 3, 15)
+        if self.config["vector_store"] == "qdrant":
+            dense_points, keyword_points = qdrant_hybrid_search(
+                self.config["qdrant_url"],
+                self.config["qdrant_collection"],
+                query_embedding,
+                question,
+                limit,
+            )
+            semantic = [_qdrant_document(point, "vector_score") for point in dense_points]
+            keyword = [_qdrant_document(point, "bm25_score") for point in keyword_points]
+            candidates = _rrf([semantic, keyword], limit)
+            if self.reranker and candidates:
+                rerank_scores = self.reranker.rerank(
+                    question, [doc.content for doc in candidates]
+                )
+                for doc, score in zip(candidates, rerank_scores):
+                    doc.meta["reranker_score"] = float(score)
+                candidates.sort(key=lambda doc: doc.meta["reranker_score"], reverse=True)
+            return candidates[:top_k]
+
         semantic = self.retriever.run(
             query_embedding=query_embedding, top_k=limit
         )["documents"] if self.store.count_documents() else []
@@ -179,6 +200,19 @@ class RAGBackend:
             )
         result = self.generator.run(messages=messages)
         return result["replies"][0].text
+
+
+
+def _qdrant_document(point: dict[str, Any], score_field: str) -> HaystackDocument:
+    payload = point.get("payload") or {}
+    metadata = dict(payload.get("meta") or {})
+    metadata.setdefault("chunk_id", metadata.get("chunk_id") or payload.get("id") or str(point.get("id")))
+    metadata[score_field] = float(point.get("score", 0.0))
+    return HaystackDocument(
+        id=str(point.get("id") or metadata["chunk_id"]),
+        content=payload.get("content") or "",
+        meta=metadata,
+    )
 
 
 def _rrf(rankings: list[list[HaystackDocument]], top_k: int, rank_constant: int = 60) -> list[HaystackDocument]:
