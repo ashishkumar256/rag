@@ -21,6 +21,7 @@ rag-ingestion:
     tag: "6"
   parser:
     syncInterval: 60
+  batchSize: 100
   rag:
     embeddingDim: 384
     collection: eks_runbooks
