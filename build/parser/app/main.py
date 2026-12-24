@@ -10,6 +10,13 @@ from urllib.parse import quote
 import fitz
 from fastapi import FastAPI, HTTPException, Query
 
+PDF_PARSER = os.getenv("PDF_PARSER", os.getenv("BUILT_PDF_PARSER", "pymupdf")).strip().lower()
+SUPPORTED_PARSERS = {"pymupdf", "pymupdf4llm", "docling"}
+if PDF_PARSER not in SUPPORTED_PARSERS:
+    raise ValueError(
+        f"Unsupported PDF_PARSER={PDF_PARSER!r}; expected one of {sorted(SUPPORTED_PARSERS)}"
+    )
+
 PDF_DIR = Path(os.getenv("PDF_DIR", "/data/runbooks"))
 PARSED_DIR = Path(os.getenv("PARSED_DIR", "/data/parsed"))
 MANIFEST_PATH = PARSED_DIR / "manifest.json"
@@ -53,11 +60,11 @@ def output_name(source: str) -> str:
 
 def read_manifest() -> dict[str, Any]:
     if not MANIFEST_PATH.is_file():
-        return {"parser": "pymupdf", "files": {}, "errors": {}}
+        return {"parser": PDF_PARSER, "files": {}, "errors": {}}
     try:
         return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
-        return {"parser": "pymupdf", "files": {}, "errors": {}}
+        return {"parser": PDF_PARSER, "files": {}, "errors": {}}
 
 
 def write_manifest_atomic(manifest: dict[str, Any]) -> None:
@@ -69,14 +76,11 @@ def write_manifest_atomic(manifest: dict[str, Any]) -> None:
     os.replace(temporary, MANIFEST_PATH)
 
 
-def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
-    pdf_path = PDF_DIR / source
-    output = PARSED_DIR / output_name(source)
-    temporary = output.with_suffix(".jsonl.tmp")
-    extracted_pages = 0
-
-    try:
-        with fitz.open(pdf_path) as pdf, temporary.open("w", encoding="utf-8") as handle:
+def extract_pdf_pages(pdf_path: Path) -> list[tuple[int, str]]:
+    """Extract page text using the parser selected through PDF_PARSER."""
+    if PDF_PARSER == "pymupdf":
+        pages = []
+        with fitz.open(pdf_path) as pdf:
             for page_index, page in enumerate(pdf):
                 rect = page.rect
                 clip = fitz.Rect(
@@ -85,7 +89,45 @@ def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
                     rect.x1,
                     max(rect.y0, rect.y1 - FOOTER_MARGIN),
                 )
-                content = page.get_text("text", clip=clip, sort=True).strip()
+                pages.append((page_index, page.get_text("text", clip=clip, sort=True).strip()))
+        return pages
+
+    if PDF_PARSER == "pymupdf4llm":
+        import pymupdf4llm
+
+        chunks = pymupdf4llm.to_markdown(
+            str(pdf_path),
+            page_chunks=True,
+            margins=(HEADER_MARGIN, FOOTER_MARGIN, 0, 0),
+        )
+        return [
+            (page_index, str(chunk.get("text", "")).strip())
+            for page_index, chunk in enumerate(chunks)
+        ]
+
+    if PDF_PARSER == "docling":
+        from docling.document_converter import DocumentConverter
+
+        result = DocumentConverter().convert(str(pdf_path))
+        document = result.document
+        page_total = len(document.pages)
+        return [
+            (page_index, document.export_to_markdown(page_no=page_index + 1).strip())
+            for page_index in range(page_total)
+        ]
+
+    raise ValueError(f"Unsupported PDF parser: {PDF_PARSER}")
+
+
+def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
+    pdf_path = PDF_DIR / source
+    output = PARSED_DIR / output_name(source)
+    temporary = output.with_suffix(".jsonl.tmp")
+    extracted_pages = 0
+
+    try:
+        with temporary.open("w", encoding="utf-8") as handle:
+            for page_index, content in extract_pdf_pages(pdf_path):
                 if not content:
                     continue
 
@@ -97,7 +139,7 @@ def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
                         "page": page_index,
                     },
                 }
-                handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+                handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
                 extracted_pages += 1
 
             handle.flush()
@@ -115,7 +157,6 @@ def parse_pdf_to_jsonl(source: str, checksum: str) -> dict[str, Any]:
         "output": output.name,
     }
 
-
 def parse_runbooks(force: bool = False) -> dict[str, Any]:
     global file_checksums, parse_errors, last_parse, page_count
 
@@ -132,7 +173,7 @@ def parse_runbooks(force: bool = False) -> dict[str, Any]:
         previous = previous_files.get(source, {})
         output = PARSED_DIR / previous.get("output", output_name(source))
 
-        if not force and previous.get("sha256") == checksum and output.is_file():
+        if (\n            not force\n            and previous_manifest.get("parser") == PDF_PARSER\n            and previous.get("sha256") == checksum\n            and output.is_file()\n        ):
             parsed_files[source] = previous
             total_pages += int(previous.get("pages", 0))
             continue
@@ -156,7 +197,7 @@ def parse_runbooks(force: bool = False) -> dict[str, Any]:
             (PARSED_DIR / previous.get("output", output_name(source))).unlink(missing_ok=True)
 
     manifest = {
-        "parser": "pymupdf",
+        "parser": PDF_PARSER,
         "files": parsed_files,
         "errors": errors,
     }
@@ -166,7 +207,7 @@ def parse_runbooks(force: bool = False) -> dict[str, Any]:
     parse_errors = errors
     page_count = total_pages
     last_parse = {
-        "parser": "pymupdf",
+        "parser": PDF_PARSER,
         "files": len(current),
         "changed_files": changed_files,
         "pages": total_pages,
@@ -185,7 +226,7 @@ async def periodic_parsing() -> None:
                 name: item.get("sha256")
                 for name, item in manifest.get("files", {}).items()
             }
-            if current != known or manifest.get("parser") != "pymupdf":
+            if current != known or manifest.get("parser") != PDF_PARSER:
                 async with parsing_lock:
                     await asyncio.to_thread(parse_runbooks, False)
         except Exception as exc:
@@ -224,7 +265,7 @@ def health():
     return {
         "status": "ok",
         "service": "parser",
-        "parser": "pymupdf",
+        "parser": PDF_PARSER,
         "files": len(manifest.get("files", {})),
         "pages": sum(item.get("pages", 0) for item in manifest.get("files", {}).values()),
         "errors": len(manifest.get("errors", {})),
@@ -253,7 +294,7 @@ def documents():
             "pages": int(item.get("pages", 0)),
         })
     return {
-        "parser": "pymupdf",
+        "parser": PDF_PARSER,
         "documents": items,
         "total_documents": len(items),
         "total_pages": sum(item["pages"] for item in items),
@@ -273,7 +314,7 @@ def document_manifest(doc_id: str):
                 "source_path": source,
                 "sha256": item.get("sha256"),
                 "pages": int(item.get("pages", 0)),
-                "parser": manifest.get("parser", "pymupdf"),
+                "parser": manifest.get("parser", PDF_PARSER),
             }
     raise HTTPException(status_code=404, detail="Document not found")
 
