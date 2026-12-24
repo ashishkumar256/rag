@@ -75,6 +75,14 @@ python score.py
 
 By default, the scorer reads `runs/latest.jsonl` and writes `reports/latest.csv`. Both paths are relative to this evaluation directory. The report directory is created automatically.
 
+**Automatic collection:** if `runs/latest.jsonl` does not exist, `score.py` first runs `runner.py` against `http://localhost:30802` (top-k 5), then starts Ragas scoring. The RAG API must be reachable. You can still run `python runner.py` separately to refresh the collected responses before scoring.
+
+To customize collection when the run file is missing:
+
+~~~bash
+python score.py --api-url http://localhost:30802 --top-k 5 --timeout 120
+~~~
+
 The initial metrics are:
 
 | Metric | What it measures |
