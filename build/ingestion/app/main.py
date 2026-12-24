@@ -56,8 +56,9 @@ def read_parser_manifest() -> dict[str, Any]:
     }
 
 
-def iter_page_batches(batch_size: int) -> Iterator[list[Document]]:
-    manifest = read_parser_manifest()
+def iter_page_batches(
+    batch_size: int, manifest: dict[str, Any]
+) -> Iterator[list[Document]]:
     for source, item in sorted(manifest.get("files", {}).items()):
         offset = 0
         total_pages = int(item.get("pages", 0))
@@ -135,7 +136,7 @@ def index_runbooks(force: bool = False) -> dict[str, Any]:
 
     # Stable chunk IDs make replay safe. Never recreate the vector collection
     # just because this process restarted or the parser corpus changed.
-    for page_batch in iter_page_batches(INDEX_BATCH_SIZE):
+    for page_batch in iter_page_batches(INDEX_BATCH_SIZE, manifest):
         chunk_batch = chunk_documents(page_batch, document_indexes, len(chunks))
         page_total += len(page_batch)
         if chunk_batch:
