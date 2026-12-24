@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 
 from common.backend_factory import create_backend
 from common.config import get_framework, get_vector_store
+from common.qdrant_hybrid import bm25_index_ready
 from common.schemas import AskRequest, AskResponse, Source
 
 STORE_API_URL = os.getenv("STORE_API_URL", "http://rag-ingestion:8000").rstrip("/")
@@ -65,7 +66,12 @@ app = FastAPI(title="Runbook RAG Search Service", version="3.0.0", lifespan=life
 def health():
     if backend is None:
         raise HTTPException(status_code=503, detail="Search backend is not ready")
-    if get_vector_store() != "qdrant" and not indexed_chunks:
+    if get_vector_store() == "qdrant":
+        qdrant_url = os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333")
+        collection = os.getenv("QDRANT_COLLECTION", os.getenv("CHROMA_COLLECTION", "eks_runbooks"))
+        if not bm25_index_ready(qdrant_url, collection):
+            raise HTTPException(status_code=503, detail="Qdrant BM25 content index is not ready yet")
+    elif not indexed_chunks:
         raise HTTPException(status_code=503, detail="Search corpus is not synchronized yet")
     return {
         "status": "ok", "service": "search",
