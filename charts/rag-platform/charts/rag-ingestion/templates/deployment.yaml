@@ -51,6 +51,10 @@ spec:
               value: {{ .Values.rag.chunkSize | quote }}
             - name: CHUNK_OVERLAP
               value: {{ .Values.rag.chunkOverlap | quote }}
+            - name: CHUNK_SIZE
+              value: {{ .Values.rag.chunkSize | quote }}
+            - name: CHUNK_OVERLAP
+              value: {{ .Values.rag.chunkOverlap | quote }}
           volumeMounts:
             - name: parsed-data
               mountPath: {{ .Values.storage.parsedDir | quote }}
