@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "rag-parser.fullname" . }}
+  labels:
+    {{- include "rag-parser.labels" . | nindent 4 }}
+    app.kubernetes.io/component: parser
+spec:
+  serviceName: {{ include "rag-parser.fullname" . }}-headless
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: parser
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: parser
+    spec:
+      securityContext:
+        fsGroup: 10001
+      containers:
+        - name: parser
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: PDF_DIR
+              value: {{ .Values.rag.pdfDir | quote }}
+            - name: PARSED_DIR
+              value: {{ .Values.storage.parsedDir | quote }}
+            - name: PARSER_SCAN_INTERVAL
+              value: {{ .Values.rag.scanInterval | quote }}
+            - name: PDF_HEADER_MARGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "rag-parser.fullname" . }}-config
+                  key: PDF_HEADER_MARGIN
+            - name: PDF_FOOTER_MARGIN
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "rag-parser.fullname" . }}-config
+                  key: PDF_FOOTER_MARGIN
+          volumeMounts:
+            - name: runbooks
+              mountPath: /data
+              readOnly: true
+            - name: parsed-data
+              mountPath: {{ .Values.storage.parsedDir | quote }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+        - name: runbooks-sync
+          image: {{ .Values.runbooks.image | quote }}
+          args:
+            - --repo={{ .Values.runbooks.repository }}
+            - --ref={{ .Values.runbooks.ref }}
+            - --root=/data
+            - --link=runbooks
+            - --period={{ .Values.runbooks.period }}
+            - --depth=1
+          {{- if .Values.runbooks.existingSecret }}
+          env:
+            - name: GITSYNC_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.runbooks.existingSecret }}
+                  key: GITSYNC_USERNAME
+            - name: GITSYNC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.runbooks.existingSecret }}
+                  key: GITSYNC_PASSWORD
+          {{- end }}
+          volumeMounts:
+            - name: runbooks
+              mountPath: /data
+      volumes:
+        - name: runbooks
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: parsed-data
+      spec:
+        accessModes:
+          - {{ .Values.storage.accessMode | default "ReadWriteOnce" }}
+        resources:
+          requests:
+            storage: {{ .Values.storage.size | default "5Gi" }}
+        {{- with .Values.storage.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
