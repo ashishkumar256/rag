@@ -85,11 +85,14 @@ class RAGBackend:
                     collection_name=self.config["qdrant_collection"],
                     force_recreate=True,
                     distance=Distance.COSINE,
+                    ids=[doc.metadata["chunk_id"] for doc in documents],
                 )
             else:
                 if self.vectorstore is None:
                     self.vectorstore = self._create_vectorstore()
-                self.vectorstore.add_documents(documents)
+                self.vectorstore.add_documents(
+                    documents, ids=[doc.metadata["chunk_id"] for doc in documents]
+                )
         elif recreate:
             self.vectorstore = None
         self.documents = []
