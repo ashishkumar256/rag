@@ -76,7 +76,7 @@ def ask(api_url: str, question: str, top_k: int, timeout: int) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Collect RAG responses for Ragas evaluation")
-    parser.add_argument("--api-url", default="http://localhost:8000")
+    parser.add_argument("--api-url", default="http://localhost:30802")
     parser.add_argument("--dataset", type=Path,
                         default=Path(__file__).parent / "dataset/eks_questions.jsonl")
     parser.add_argument("--output", type=Path,
