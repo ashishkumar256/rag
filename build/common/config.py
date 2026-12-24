@@ -22,6 +22,8 @@ def get_backend_config(service_role: str) -> dict:
         "qdrant_url": os.getenv("QDRANT_URL", "http://qdrant:6333"),
         "qdrant_collection": os.getenv("QDRANT_COLLECTION", collection),
         "embedding_dim": int(os.getenv("EMBEDDING_DIM", "384")),
+        "reranker_enabled": os.getenv("RERANKER_ENABLED", "false").strip().lower() in {"1", "true", "yes"},
+        "reranker_model": os.getenv("RERANKER_MODEL", "BAAI/bge-reranker-base"),
         "groq_model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
         "system_prompt": SYSTEM_PROMPT,
     }
