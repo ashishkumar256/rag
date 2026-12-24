@@ -48,24 +48,30 @@ async def periodic_corpus_sync():
 async def lifespan(_: FastAPI):
     global backend
     backend = create_backend("search")
-    try:
-        await asyncio.to_thread(sync_corpus_from_ingestion)
-    except Exception as exc:
-        print(f"Initial corpus sync deferred: {exc}", flush=True)
-    task = asyncio.create_task(periodic_corpus_sync())
+    task = None
+    if get_vector_store() != "qdrant":
+        try:
+            await asyncio.to_thread(sync_corpus_from_ingestion)
+        except Exception as exc:
+            print(f"Initial corpus sync deferred: {exc}", flush=True)
+        task = asyncio.create_task(periodic_corpus_sync())
     yield
-    task.cancel()
+    if task is not None:
+        task.cancel()
 
 app = FastAPI(title="Runbook RAG Search Service", version="3.0.0", lifespan=lifespan)
 
 @app.get("/health")
 def health():
-    if not indexed_chunks:
+    if backend is None:
+        raise HTTPException(status_code=503, detail="Search backend is not ready")
+    if get_vector_store() != "qdrant" and not indexed_chunks:
         raise HTTPException(status_code=503, detail="Search corpus is not synchronized yet")
     return {
         "status": "ok", "service": "search",
         "framework": get_framework(), "vector_store": get_vector_store(),
-        "indexed_chunks": len(indexed_chunks),
+        "indexed_chunks": len(indexed_chunks) if get_vector_store() != "qdrant" else None,
+        "retrieval": "qdrant-native-hybrid" if get_vector_store() == "qdrant" else "local-bm25-hybrid",
     }
 
 @app.post("/ask", response_model=AskResponse)
@@ -118,6 +124,17 @@ def ask(request: AskRequest):
 
 @app.get("/documents")
 def documents():
+    if get_vector_store() == "qdrant":
+        request = urllib.request.Request(
+            f"{os.getenv('QDRANT_URL', 'http://rag-vectordb-qdrant:6333').rstrip('/')}/collections/{os.getenv('QDRANT_COLLECTION', os.getenv('CHROMA_COLLECTION', 'eks_runbooks'))}",
+            headers={"Accept": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                info = json.loads(response.read().decode("utf-8")).get("result", {})
+            return {"files": [], "indexed_chunks": info.get("points_count", 0)}
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Qdrant is unavailable: {exc}")
     return {
         "files": sorted(indexed_files),
         "indexed_chunks": len(indexed_chunks),
