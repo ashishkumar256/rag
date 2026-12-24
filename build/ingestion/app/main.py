@@ -15,6 +15,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from common.backend_factory import create_backend
 from common.config import get_framework, get_vector_store
+from common.qdrant_hybrid import ensure_bm25_index
 
 PARSER_API_URL = os.getenv("PARSER_API_URL", "http://rag-parser:8000").rstrip("/")
 PARSER_SYNC_INTERVAL = max(15, int(os.getenv("PARSER_SYNC_INTERVAL", "60")))
@@ -172,6 +173,9 @@ def _index_runbooks(force: bool = False) -> dict[str, Any]:
         collection=COLLECTION,
     )
     if not force and digest == parser_digest:
+        if get_vector_store() == "qdrant":
+            update_index_status(stage="building_bm25_index")
+            ensure_bm25_index(os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333"), COLLECTION)
         return last_index
 
     chunks: list[Document] = []
@@ -200,6 +204,10 @@ def _index_runbooks(force: bool = False) -> dict[str, Any]:
                 chunks_indexed=len(chunks),
                 embeddings_generated=len(chunks),
             )
+
+    if get_vector_store() == "qdrant":
+        update_index_status(stage="building_bm25_index")
+        ensure_bm25_index(os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333"), COLLECTION)
 
     indexed_chunks = chunks
     indexed_files = set(manifest.get("files", {}))
