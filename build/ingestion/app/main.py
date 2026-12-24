@@ -71,11 +71,14 @@ def index_runbooks(force: bool = False) -> dict[str, Any]:
 
     chunks: list[Document] = []
     document_indexes: dict[str, int] = {}
+    collection_initialized = False
     for offset in range(0, len(pages), INDEX_BATCH_SIZE):
         page_batch = pages[offset : offset + INDEX_BATCH_SIZE]
         chunk_batch = chunk_documents(page_batch, document_indexes, len(chunks))
-        backend.index_documents(chunk_batch, recreate=(offset == 0))
-        chunks.extend(chunk_batch)
+        if chunk_batch:
+            backend.index_documents(chunk_batch, recreate=not collection_initialized)
+            collection_initialized = True
+            chunks.extend(chunk_batch)
     indexed_chunks = chunks
     indexed_files = {
         doc.metadata.get("source_file", "unknown.pdf") for doc in pages
