@@ -66,24 +66,25 @@ class RAGBackend:
             wait_result_from_api=True,
         )
 
-    def index_documents(self, documents: list[Any]) -> None:
-        if self.config["vector_store"] == "chroma":
-            try:
-                self.client.delete_collection(self.config["collection"])
-            except Exception:
-                pass
-            self.store = self._create_store()
-            self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
-        else:
-            self.store = QdrantDocumentStore(
-                url=self.config["qdrant_url"],
-                index=self.config["qdrant_collection"],
-                embedding_dim=self.config["embedding_dim"],
-                recreate_index=True,
-                similarity="cosine",
-                wait_result_from_api=True,
-            )
-            self.retriever = QdrantEmbeddingRetriever(document_store=self.store)
+    def index_documents(self, documents: list[Any], recreate: bool = False) -> None:
+        if recreate:
+            if self.config["vector_store"] == "chroma":
+                try:
+                    self.client.delete_collection(self.config["collection"])
+                except Exception:
+                    pass
+                self.store = self._create_store()
+                self.retriever = ChromaEmbeddingRetriever(document_store=self.store)
+            else:
+                self.store = QdrantDocumentStore(
+                    url=self.config["qdrant_url"],
+                    index=self.config["qdrant_collection"],
+                    embedding_dim=self.config["embedding_dim"],
+                    recreate_index=True,
+                    similarity="cosine",
+                    wait_result_from_api=True,
+                )
+                self.retriever = QdrantEmbeddingRetriever(document_store=self.store)
         haystack_docs = [
             HaystackDocument(
                 id=doc.metadata["chunk_id"],
