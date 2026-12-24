@@ -15,6 +15,9 @@ service:
 parser:
   syncInterval: 60
 
+# Number of parsed pages processed per indexing batch.
+batchSize: 100
+
 rag:
   embeddingDim: 384
   collection: eks_runbooks
