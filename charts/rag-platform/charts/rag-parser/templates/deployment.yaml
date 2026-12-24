@@ -1,11 +1,12 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   name: {{ include "rag-parser.fullname" . }}
   labels:
     {{- include "rag-parser.labels" . | nindent 4 }}
     app.kubernetes.io/component: parser
 spec:
+  serviceName: {{ include "rag-parser.fullname" . }}-headless
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
@@ -31,8 +32,6 @@ spec:
               value: {{ .Values.rag.pdfDir | quote }}
             - name: PARSED_DIR
               value: {{ .Values.storage.parsedDir | quote }}
-            - name: PDF_PARSER
-              value: {{ .Values.rag.pdfParser | quote }}
             - name: PARSER_SCAN_INTERVAL
               value: {{ .Values.rag.scanInterval | quote }}
             - name: PDF_HEADER_MARGIN
@@ -55,13 +54,13 @@ spec:
             httpGet:
               path: /health
               port: http
-            initialDelaySeconds: 30
+            initialDelaySeconds: 20
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /health
               port: http
-            initialDelaySeconds: 90
+            initialDelaySeconds: 60
             periodSeconds: 20
         - name: runbooks-sync
           image: {{ .Values.runbooks.image | quote }}
@@ -91,9 +90,6 @@ spec:
       volumes:
         - name: runbooks
           emptyDir: {}
-        - name: parsed-data
-          persistentVolumeClaim:
-            claimName: {{ .Values.storage.claimName }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -106,3 +102,15 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+  volumeClaimTemplates:
+    - metadata:
+        name: parsed-data
+      spec:
+        accessModes:
+          - {{ .Values.storage.accessMode | default "ReadWriteOnce" }}
+        resources:
+          requests:
+            storage: {{ .Values.storage.size | default "5Gi" }}
+        {{- with .Values.storage.storageClassName }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
