@@ -29,6 +29,8 @@ spec:
               value: "http://{{ .Values.parser.host | default "rag-parser:8000" }}"
             - name: PARSER_SYNC_INTERVAL
               value: {{ .Values.parser.syncInterval | quote }}
+            - name: INDEX_BATCH_SIZE
+              value: {{ .Values.batchSize | default 100 | int | quote }}
             - name: RAG_FRAMEWORK
               value: {{ (.Values.global.ragFramework | default "langchain-core" ) | quote }}
             - name: VECTOR_STORE
