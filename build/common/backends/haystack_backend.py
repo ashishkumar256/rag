@@ -8,6 +8,7 @@ from fastembed.rerank.cross_encoder import TextCrossEncoder
 from haystack_integrations.components.retrievers.qdrant import QdrantEmbeddingRetriever
 from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
 from haystack import Document as HaystackDocument
+from haystack.document_stores.types import DuplicatePolicy
 from haystack.components.generators.chat import OpenAIChatGenerator
 from haystack.dataclasses import ChatMessage
 from haystack.utils import Secret
@@ -95,7 +96,7 @@ class RAGBackend:
         ]
         if haystack_docs:
             embedded = self.document_embedder.run(documents=haystack_docs)["documents"]
-            self.store.write_documents(embedded)
+            self.store.write_documents(embedded, policy=DuplicatePolicy.OVERWRITE)
         self.documents = []
         self.bm25 = None
 
