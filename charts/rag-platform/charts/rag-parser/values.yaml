@@ -15,8 +15,8 @@ service:
 runbooks:
   repository: https://github.com/ashishkumar256/rag.git
   ref: dev
-  period: 60s
-  image: registry.k8s.io/git-sync/git-sync:v4.2.3
+  period: 30s
+  image: registry.k8s.io/git-sync/git-sync:v4.7.0
   existingSecret: ""
 
 storage:
