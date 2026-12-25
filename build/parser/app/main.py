@@ -226,38 +226,30 @@ def parse_runbooks(force: bool = False) -> dict[str, Any]:
 
 async def periodic_parsing() -> None:
     while True:
+        current: dict[str, str] = {}
         try:
             current = await asyncio.to_thread(current_files)
-            manifest = await asyncio.to_thread(read_manifest)
-            known = {
-                name: item.get("sha256")
-                for name, item in manifest.get("files", {}).items()
-            }
-            parser_changed = any(
-                item.get("parser") != PDF_PARSER
-                for item in manifest.get("files", {}).values()
-            )
-            if current != known or parser_changed or manifest.get("parser") != PDF_PARSER:
-                async with parsing_lock:
-                    await asyncio.to_thread(parse_runbooks, False)
+            if current:
+                manifest = await asyncio.to_thread(read_manifest)
+                known = {
+                    name: item.get("sha256")
+                    for name, item in manifest.get("files", {}).items()
+                }
+                parser_changed = any(
+                    item.get("parser") != PDF_PARSER
+                    for item in manifest.get("files", {}).values()
+                )
+                if current != known or parser_changed or manifest.get("parser") != PDF_PARSER:
+                    async with parsing_lock:
+                        await asyncio.to_thread(parse_runbooks, False)
         except Exception as exc:
             print(f"Periodic PDF parsing failed: {exc}", flush=True)
-        await asyncio.sleep(SCAN_INTERVAL)
+        await asyncio.sleep(SCAN_INTERVAL if current else min(SCAN_INTERVAL, 5))
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    global last_parse
     PARSED_DIR.mkdir(parents=True, exist_ok=True)
-    for _ in range(60):
-        if await asyncio.to_thread(lambda: PDF_DIR.exists() and any(PDF_DIR.rglob("*.pdf"))):
-            break
-        await asyncio.sleep(2)
-    try:
-        async with parsing_lock:
-            last_parse = await asyncio.to_thread(parse_runbooks, False)
-    except Exception as exc:
-        print(f"Initial parsing deferred: {exc}", flush=True)
     task = asyncio.create_task(periodic_parsing())
     yield
     task.cancel()
@@ -270,17 +262,33 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Runbook RAG PDF Parser Service", version="3.0.0", lifespan=lifespan)
 
 
-@app.get("/health")
-def health():
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok", "service": "parser"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    return {"status": "ready", "service": "parser"}
+
+
+@app.get("/health/status")
+def health_status():
     manifest = read_manifest()
     return {
-        "status": "ok",
         "service": "parser",
+        "api": "available",
         "parser": PDF_PARSER,
         "files": len(manifest.get("files", {})),
         "pages": sum(item.get("pages", 0) for item in manifest.get("files", {}).values()),
-        "errors": len(manifest.get("errors", {})),
+        "parse_errors": manifest.get("errors", {}),
+        "last_parse": last_parse,
     }
+
+
+@app.get("/health")
+def health():
+    return health_ready()
 
 
 @app.post("/parse-all")
