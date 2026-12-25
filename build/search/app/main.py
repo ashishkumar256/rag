@@ -45,20 +45,38 @@ async def periodic_corpus_sync():
             print(f"Ingestion corpus sync failed: {exc}", flush=True)
         await asyncio.sleep(60)
 
+async def reranker_initialization_loop():
+    """Load or recover the mandatory reranker without blocking FastAPI startup."""
+    retry_delay = 5
+    while True:
+        if backend is not None and getattr(backend, "reranker", None) is None:
+            try:
+                await asyncio.to_thread(backend.initialize_reranker)
+                print("Reranker is loaded and validated; Search can become Ready", flush=True)
+                retry_delay = 5
+            except Exception as exc:
+                print(f"Reranker initialization failed: {exc}. Retrying in {retry_delay}s", flush=True)
+                await asyncio.sleep(retry_delay)
+                retry_delay = min(retry_delay * 2, 60)
+                continue
+        await asyncio.sleep(5)
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global backend
     backend = create_backend("search")
-    task = None
+    reranker_task = asyncio.create_task(reranker_initialization_loop())
+    corpus_task = None
     if get_vector_store() != "qdrant":
         try:
             await asyncio.to_thread(sync_corpus_from_ingestion)
         except Exception as exc:
             print(f"Initial corpus sync deferred: {exc}", flush=True)
-        task = asyncio.create_task(periodic_corpus_sync())
+        corpus_task = asyncio.create_task(periodic_corpus_sync())
     yield
-    if task is not None:
-        task.cancel()
+    reranker_task.cancel()
+    if corpus_task is not None:
+        corpus_task.cancel()
 
 app = FastAPI(title="Runbook RAG Search Service", version="3.0.0", lifespan=lifespan)
 
@@ -66,6 +84,8 @@ app = FastAPI(title="Runbook RAG Search Service", version="3.0.0", lifespan=life
 def health():
     if backend is None:
         raise HTTPException(status_code=503, detail="Search backend is not ready")
+    if getattr(backend, "reranker", None) is None:
+        raise HTTPException(status_code=503, detail="Reranker is not ready")
     if get_vector_store() == "qdrant":
         qdrant_url = os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333")
         collection = os.getenv("QDRANT_COLLECTION", os.getenv("CHROMA_COLLECTION", "eks_runbooks"))
@@ -84,6 +104,8 @@ def health():
 def ask(request: AskRequest):
     if backend is None:
         raise HTTPException(status_code=503, detail="Search backend is not ready")
+    if getattr(backend, "reranker", None) is None:
+        raise HTTPException(status_code=503, detail="Reranker is not ready")
     try:
         retrieved = backend.retrieve(request.question, request.top_k or TOP_K)
         if not retrieved:
