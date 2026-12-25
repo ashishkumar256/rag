@@ -34,7 +34,7 @@ rag-search:
   enabled: true
   image:
     repository: ashishkumar256/rag-search
-    tag: "7"
+    tag: "8"
   rag:
     embeddingDim: 384
     collection: eks_runbooks
