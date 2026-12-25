@@ -47,10 +47,10 @@ class RAGBackend:
         model_name = self.config["reranker_model"]
         print(f"Loading reranker model: {model_name}", flush=True)
         model = TextCrossEncoder(model_name=model_name)
-        test_scores = model.rerank(
+        test_scores = list(model.rerank(
             "reranker initialization check",
             ["This is a reranker initialization check."],
-        )
+        ))
         if len(test_scores) != 1:
             raise RuntimeError("Reranker validation returned an unexpected number of scores")
         self.reranker = model
@@ -60,7 +60,7 @@ class RAGBackend:
         if model is None:
             raise RuntimeError("Reranker is not ready")
         try:
-            scores = model.rerank(question, [doc.page_content for doc in candidates])
+            scores = list(model.rerank(question, [doc.page_content for doc in candidates]))
             if len(scores) != len(candidates):
                 raise RuntimeError("Reranker returned an unexpected number of scores")
             for doc, score in zip(candidates, scores):
