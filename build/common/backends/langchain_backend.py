@@ -39,10 +39,38 @@ class RAGBackend:
         self.bm25: BM25Okapi | None = None
         self.documents: list[Document] = []
         self.reranker = None
-        if config.get("service_role") == "search" and config.get("reranker_enabled", False):
-            model_name = config["reranker_model"]
-            print(f"Loading reranker model: {model_name}", flush=True)
-            self.reranker = TextCrossEncoder(model_name=model_name)
+
+    def initialize_reranker(self) -> None:
+        """Load and smoke-test the mandatory Search reranker in this process."""
+        if not self.config.get("reranker_enabled", False):
+            raise RuntimeError("RERANKER_ENABLED must be true for the Search service")
+        model_name = self.config["reranker_model"]
+        print(f"Loading reranker model: {model_name}", flush=True)
+        model = TextCrossEncoder(model_name=model_name)
+        test_scores = model.rerank(
+            "reranker initialization check",
+            ["This is a reranker initialization check."],
+        )
+        if len(test_scores) != 1:
+            raise RuntimeError("Reranker validation returned an unexpected number of scores")
+        self.reranker = model
+
+    def _rerank_candidates(self, question: str, candidates: list[Any]) -> None:
+        model = self.reranker
+        if model is None:
+            raise RuntimeError("Reranker is not ready")
+        try:
+            scores = model.rerank(question, [doc.page_content for doc in candidates])
+            if len(scores) != len(candidates):
+                raise RuntimeError("Reranker returned an unexpected number of scores")
+            for doc, score in zip(candidates, scores):
+                doc.metadata["reranker_score"] = float(score)
+            candidates.sort(
+                key=lambda doc: doc.metadata["reranker_score"], reverse=True
+            )
+        except Exception as exc:
+            self.reranker = None
+            raise RuntimeError("Reranker inference failed; Search is temporarily unavailable") from exc
 
     def _create_vectorstore(self):
         if self.config["vector_store"] == "chroma":
@@ -124,15 +152,8 @@ class RAGBackend:
             semantic = [_qdrant_document(point, "vector_score") for point in dense_points]
             keyword = [_qdrant_document(point, "bm25_score") for point in keyword_points]
             candidates = _rrf([semantic, keyword], limit)
-            if self.reranker and candidates:
-                rerank_scores = self.reranker.rerank(
-                    question, [doc.page_content for doc in candidates]
-                )
-                for doc, score in zip(candidates, rerank_scores):
-                    doc.metadata["reranker_score"] = float(score)
-                candidates.sort(
-                    key=lambda doc: doc.metadata["reranker_score"], reverse=True
-                )
+            if candidates:
+                self._rerank_candidates(question, candidates)
             return candidates[:top_k]
 
         if self.vectorstore is None:
@@ -154,15 +175,8 @@ class RAGBackend:
 
         # Keep a wider RRF candidate pool; the cross-encoder then refines its order.
         candidates = _rrf([semantic, keyword], limit)
-        if self.reranker and candidates:
-            rerank_scores = self.reranker.rerank(
-                question, [doc.page_content for doc in candidates]
-            )
-            for doc, score in zip(candidates, rerank_scores):
-                doc.metadata["reranker_score"] = float(score)
-            candidates.sort(
-                key=lambda doc: doc.metadata["reranker_score"], reverse=True
-            )
+        if candidates:
+            self._rerank_candidates(question, candidates)
         return candidates[:top_k]
 
     def generate_answer(self, question: str, documents: list[Document]) -> str:
