@@ -52,18 +52,27 @@ spec:
               readOnly: true
             - name: parsed-data
               mountPath: {{ .Values.storage.parsedDir | quote }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 12
           readinessProbe:
             httpGet:
-              path: /health
+              path: /health/ready
               port: http
-            initialDelaySeconds: 20
-            periodSeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
           livenessProbe:
             httpGet:
-              path: /health
+              path: /health/live
               port: http
-            initialDelaySeconds: 60
-            periodSeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
         - name: runbooks-sync
           image: {{ .Values.runbooks.image | quote }}
           args:
@@ -73,6 +82,10 @@ spec:
             - --link=runbooks
             - --period={{ .Values.runbooks.period }}
             - --depth=1
+            - --http-bind=:2020
+            - --init-max-failures=-1
+            - --init-period=5s
+            - --max-failures=3
           {{- if .Values.runbooks.existingSecret }}
           env:
             - name: GITSYNC_USERNAME
@@ -89,6 +102,13 @@ spec:
           volumeMounts:
             - name: runbooks
               mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 2020
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 1
       volumes:
         - name: runbooks
           emptyDir: {}
