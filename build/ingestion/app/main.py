@@ -33,6 +33,12 @@ last_index: dict[str, Any] = {}
 index_lock = Lock()
 status_lock = Lock()
 readiness_event = asyncio.Event()
+dependency_status: dict[str, str] = {
+    "parser_api": "starting",
+    "vector_db": "starting",
+    "embedding_model": "starting",
+}
+
 index_status: dict[str, Any] = {
     "status": "idle",
     "stage": "waiting",
@@ -48,6 +54,42 @@ index_status: dict[str, Any] = {
     "embeddings_generated": 0,
     "collection": COLLECTION,
 }
+
+
+def check_http(url: str, timeout: float = 3.0) -> bool:
+    try:
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def check_dependencies() -> dict[str, str]:
+    parser_ok = check_http(f"{PARSER_API_URL}/health/live")
+    if get_vector_store() == "qdrant":
+        vector_url = os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333").rstrip("/")
+        vector_ok = check_http(f"{vector_url}/healthz")
+    else:
+        host = os.getenv("CHROMA_HOST", "rag-vectordb-chroma")
+        port = os.getenv("CHROMA_PORT", "8000")
+        vector_ok = check_http(f"http://{host}:{port}/api/v1/heartbeat")
+    return {
+        "parser_api": "available" if parser_ok else "unavailable",
+        "vector_db": "available" if vector_ok else "unavailable",
+        "embedding_model": "loaded" if backend is not None else "not_loaded",
+    }
+
+
+async def dependency_monitor() -> None:
+    while True:
+        try:
+            dependency_status.update(await asyncio.to_thread(check_dependencies))
+        except Exception as exc:
+            print(f"Dependency health check failed: {exc}", flush=True)
+        if all(value in ("available", "loaded") for value in dependency_status.values()):
+            readiness_event.set()
+        await asyncio.sleep(10)
 
 
 def update_index_status(**updates: Any) -> None:
@@ -344,33 +386,49 @@ async def periodic_indexing():
 async def lifespan(_: FastAPI):
     global backend
     backend = create_backend("ingestion")
-    # Start the API immediately. Initial and periodic indexing run asynchronously
-    # so health/readiness endpoints can respond while embeddings are generated.
+    dependency_task = asyncio.create_task(dependency_monitor())
     task = asyncio.create_task(periodic_indexing())
     yield
     task.cancel()
-    try:
-        await task
-    except asyncio.CancelledError:
-        pass
+    dependency_task.cancel()
+    await asyncio.gather(task, dependency_task, return_exceptions=True)
 
 
 app = FastAPI(title="Runbook RAG Ingestion Service", version="6.0.0", lifespan=lifespan)
 
 
-@app.get("/health")
-async def health():
-    # The first successful health response opens the gate for background indexing.
-    readiness_event.set()
-    return {
-        "status": "ok",
-        "service": "ingestion",
-        "framework": get_framework(),
-        "vector_store": get_vector_store(),
-        "parser_api": PARSER_API_URL,
-        "indexed_chunks": len(indexed_chunks),
-        "batch_size": INDEX_BATCH_SIZE,
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok", "service": "ingestion"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    unavailable = {
+        name: value for name, value in dependency_status.items()
+        if value not in ("available", "loaded")
     }
+    if unavailable:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "dependencies": dependency_status},
+        )
+    readiness_event.set()
+    return {"status": "ready", "service": "ingestion", "dependencies": dependency_status}
+
+
+@app.get("/health/status")
+def health_status():
+    return {
+        "service": "ingestion",
+        "dependencies": dependency_status,
+        "indexing": get_index_status(),
+    }
+
+
+@app.get("/health")
+def health():
+    return health_ready()
 
 
 @app.get("/internal/corpus")
