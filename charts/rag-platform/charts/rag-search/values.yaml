@@ -4,7 +4,7 @@ replicaCount: 1
 
 image:
   repository: ashishkumar256/rag-search
-  tag: "8"
+  tag: "9"
   pullPolicy: IfNotPresent
 
 service:
