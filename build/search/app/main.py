@@ -19,6 +19,54 @@ backend = None
 indexed_chunks: list[dict] = []
 indexed_files: set[str] = set()
 corpus_digest: str | None = None
+dependency_status: dict[str, str] = {
+    "vector_db": "starting",
+    "embedding_model": "starting",
+    "reranker": "loading",
+    "ingestion_api": "not_required",
+}
+
+
+def check_http(url: str, timeout: float = 3.0) -> bool:
+    try:
+        request = urllib.request.Request(url, headers={"Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def check_dependencies() -> dict[str, str]:
+    if get_vector_store() == "qdrant":
+        qdrant_url = os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333").rstrip("/")
+        vector_ok = check_http(f"{qdrant_url}/healthz")
+        if vector_ok:
+            collection = os.getenv("QDRANT_COLLECTION", os.getenv("CHROMA_COLLECTION", "eks_runbooks"))
+            vector_ok = bm25_index_ready(qdrant_url, collection)
+    else:
+        host = os.getenv("CHROMA_HOST", "rag-vectordb-chroma")
+        port = os.getenv("CHROMA_PORT", "8000")
+        vector_ok = check_http(f"http://{host}:{port}/api/v1/heartbeat")
+    ingestion_ok = (
+        check_http(f"{STORE_API_URL}/internal/corpus")
+        if get_vector_store() != "qdrant" else True
+    )
+    return {
+        "vector_db": "available" if vector_ok else "unavailable",
+        "embedding_model": "loaded" if backend is not None else "not_loaded",
+        "reranker": "loaded" if backend is not None and getattr(backend, "reranker", None) is not None else "not_loaded",
+        "ingestion_api": "available" if ingestion_ok else ("not_required" if get_vector_store() == "qdrant" else "unavailable"),
+    }
+
+
+async def dependency_monitor():
+    while True:
+        try:
+            dependency_status.update(await asyncio.to_thread(check_dependencies))
+        except Exception as exc:
+            print(f"Search dependency health check failed: {exc}", flush=True)
+        await asyncio.sleep(10)
+
 
 def sync_corpus_from_ingestion() -> None:
     global indexed_chunks, indexed_files, corpus_digest
@@ -66,6 +114,7 @@ async def lifespan(_: FastAPI):
     global backend
     backend = create_backend("search")
     reranker_task = asyncio.create_task(reranker_initialization_loop())
+    dependency_task = asyncio.create_task(dependency_monitor())
     corpus_task = None
     if get_vector_store() != "qdrant":
         try:
@@ -75,37 +124,56 @@ async def lifespan(_: FastAPI):
         corpus_task = asyncio.create_task(periodic_corpus_sync())
     yield
     reranker_task.cancel()
+    dependency_task.cancel()
     if corpus_task is not None:
         corpus_task.cancel()
+    await asyncio.gather(
+        *(task for task in (reranker_task, dependency_task, corpus_task) if task is not None),
+        return_exceptions=True,
+    )
 
 app = FastAPI(title="Runbook RAG Search Service", version="3.0.0", lifespan=lifespan)
 
+@app.get("/health/live")
+def health_live():
+    return {"status": "ok", "service": "search"}
+
+
+@app.get("/health/ready")
+def health_ready():
+    dependencies = dict(dependency_status)
+    if backend is not None and getattr(backend, "reranker", None) is None:
+        dependencies["reranker"] = "not_loaded"
+    unavailable = {
+        name: value for name, value in dependencies.items()
+        if value not in ("available", "loaded", "not_required")
+    }
+    if unavailable:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "dependencies": dependencies},
+        )
+    return {"status": "ready", "service": "search", "dependencies": dependencies}
+
+
+@app.get("/health/status")
+def health_status():
+    return {
+        "service": "search",
+        "dependencies": dependency_status,
+        "indexed_chunks": len(indexed_chunks),
+        "indexed_files": sorted(indexed_files),
+    }
+
+
 @app.get("/health")
 def health():
-    if backend is None:
-        raise HTTPException(status_code=503, detail="Search backend is not ready")
-    if getattr(backend, "reranker", None) is None:
-        raise HTTPException(status_code=503, detail="Reranker is not ready")
-    if get_vector_store() == "qdrant":
-        qdrant_url = os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333")
-        collection = os.getenv("QDRANT_COLLECTION", os.getenv("CHROMA_COLLECTION", "eks_runbooks"))
-        if not bm25_index_ready(qdrant_url, collection):
-            raise HTTPException(status_code=503, detail="Qdrant BM25 content index is not ready yet")
-    elif not indexed_chunks:
-        raise HTTPException(status_code=503, detail="Search corpus is not synchronized yet")
-    return {
-        "status": "ok", "service": "search",
-        "framework": get_framework(), "vector_store": get_vector_store(),
-        "indexed_chunks": len(indexed_chunks) if get_vector_store() != "qdrant" else None,
-        "retrieval": "qdrant-native-hybrid" if get_vector_store() == "qdrant" else "local-bm25-hybrid",
-    }
+    return health_ready()
+
 
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
-    if backend is None:
-        raise HTTPException(status_code=503, detail="Search backend is not ready")
-    if getattr(backend, "reranker", None) is None:
-        raise HTTPException(status_code=503, detail="Reranker is not ready")
+    health_ready()
     try:
         retrieved = backend.retrieve(request.question, request.top_k or TOP_K)
         if not retrieved:
