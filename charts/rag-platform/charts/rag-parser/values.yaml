@@ -4,7 +4,7 @@ replicaCount: 1
 
 image:
   repository: ashishkumar256/rag-parser
-  tag: "3"
+  tag: "4"
   pullPolicy: IfNotPresent
 
 service:
