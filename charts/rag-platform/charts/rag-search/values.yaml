@@ -19,7 +19,7 @@ rag:
   topK: 5
 
 reranker:
-  enabled: false
+  enabled: true
   model: BAAI/bge-reranker-base
 
 chroma:
