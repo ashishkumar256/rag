@@ -83,9 +83,7 @@ spec:
             - --period={{ .Values.runbooks.period }}
             - --depth=1
             - --http-bind=:2020
-            - --init-max-failures=-1
-            - --init-period=5s
-            - --max-failures=3
+            - --max-failures=-1
           {{- if .Values.runbooks.existingSecret }}
           env:
             - name: GITSYNC_USERNAME
