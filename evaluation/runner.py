@@ -65,6 +65,7 @@ def ask(api_url: str, question: str, top_k: int, timeout: int) -> dict:
             "vector_score": source.get("vector_score"),
             "bm25_score": source.get("bm25_score"),
             "rrf_score": source.get("rrf_score"),
+            "reranker_score": source.get("reranker_score"),
             "text": text,
         })
     return {
