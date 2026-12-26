@@ -1,12 +1,12 @@
-"""Score collected RAG responses with the Ragas collections API."""
+"""Score collected RAG responses and write a readable Markdown report."""
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import csv
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -18,6 +18,17 @@ from ragas.metrics.collections import (
     ContextRecall,
     Faithfulness,
     FactualCorrectness,
+)
+
+
+METRIC_NAMES = (
+    "faithfulness",
+    "context_precision",
+    "context_recall",
+    "factual_correctness",
+    "source_hit_at_k",
+    "source_precision_at_k",
+    "source_recall_at_k",
 )
 
 
@@ -40,46 +51,52 @@ def read_records(path: Path) -> list[dict]:
     return records
 
 
-def evaluate_sources(expected_sources: list[dict], retrieved_sources: list[dict]) -> dict:
-    """Compare retrieved PDF pages with the manually reviewed expected PDF pages."""
+def annotate_sources(expected_sources: list[dict], retrieved_sources: list[dict]) -> list[dict]:
+    """Put rank and expected-source match beside the retrieved chunk it describes."""
     expected = {
         (item.get("file"), item.get("page_index"))
         for item in expected_sources
         if item.get("file") is not None and item.get("page_index") is not None
     }
-    retrieved = [
-        (item.get("file"), item.get("page_index"))
-        for item in retrieved_sources
-    ]
+    annotated = []
+    for rank, source in enumerate(retrieved_sources, 1):
+        annotated.append({
+            "rank": rank,
+            **source,
+            "matches_expected": (
+                (source.get("file"), source.get("page_index")) in expected
+                if expected else None
+            ),
+        })
+    return annotated
 
+
+def evaluate_sources(expected_sources: list[dict], retrieved_sources: list[dict]) -> dict:
+    expected = {
+        (item.get("file"), item.get("page_index"))
+        for item in expected_sources
+        if item.get("file") is not None and item.get("page_index") is not None
+    }
     if not expected:
         return {
             "source_hit_at_k": None,
             "source_precision_at_k": None,
             "source_recall_at_k": None,
-            "source_matches": [],
         }
 
-    matched = [source in expected for source in retrieved]
-    unique_retrieved = set(retrieved)
+    matches = [
+        (item.get("file"), item.get("page_index")) in expected
+        for item in retrieved_sources
+    ]
+    unique_retrieved = {
+        (item.get("file"), item.get("page_index"))
+        for item in retrieved_sources
+    }
     matching_unique = unique_retrieved & expected
     return {
         "source_hit_at_k": int(bool(matching_unique)),
-        "source_precision_at_k": (
-            sum(matched) / len(retrieved) if retrieved else 0.0
-        ),
+        "source_precision_at_k": sum(matches) / len(matches) if matches else 0.0,
         "source_recall_at_k": len(matching_unique) / len(expected),
-        "source_matches": [
-            {
-                "rank": rank,
-                "file": source.get("file"),
-                "page_index": source.get("page_index"),
-                "matches_expected": (
-                    (source.get("file"), source.get("page_index")) in expected
-                ),
-            }
-            for rank, source in enumerate(retrieved_sources, 1)
-        ],
     }
 
 
@@ -105,6 +122,120 @@ def collect_if_missing(args: argparse.Namespace) -> None:
         ) from exc
 
 
+def clean_answer(answer: str) -> str:
+    """Normalize awkward Unicode spacing and remove duplicate rendered citation."""
+    answer = answer.replace("\u2011", "-").replace("\u202f", " ").replace("\u00a0", " ")
+    # Keep the readable [file, page N] citation and drop its duplicated 【...】 form.
+    answer = re.sub(r"\s*【[^】]*】", "", answer)
+    answer = re.sub(r"[ \t]+", " ", answer)
+    return answer.strip()
+
+
+def display_score(value) -> str:
+    return f"{value:.4f}" if isinstance(value, (int, float)) else "N/A"
+
+
+def render_report(results: list[dict]) -> str:
+    lines = [
+        "# RAG Evaluation Report",
+        "",
+        f"**Questions evaluated:** {len(results)}",
+        "",
+        "Each retrieved result below is shown as one complete record. Its rank, source-match status, scores and chunk text stay together.",
+        "",
+        "## Overall scores",
+        "",
+        "| Metric | Average |",
+        "|---|---:|",
+    ]
+    for name in METRIC_NAMES:
+        values = [row.get(name) for row in results if isinstance(row.get(name), (int, float))]
+        average = sum(values) / len(values) if values else None
+        lines.append(f"| {name} | {display_score(average)} |")
+    lines.extend(["", "---", ""])
+
+    for index, row in enumerate(results, 1):
+        lines.extend([
+            f"## Question {index}",
+            "",
+            "**Question**",
+            "",
+            row["user_input"],
+            "",
+            "**Generated answer**",
+            "",
+            clean_answer(row["response"]),
+            "",
+            "**Expected answer**",
+            "",
+            row["reference"],
+            "",
+            "**Expected source location(s)**",
+            "",
+        ])
+        expected = row.get("expected_sources", [])
+        if expected:
+            for source in expected:
+                lines.append(
+                    f"- {source.get('file', 'Unknown file')} — page_index "
+                    f"{source.get('page_index', 'N/A')}"
+                )
+        else:
+            lines.append("- None specified (source metrics are not evaluated for this question).")
+
+        lines.extend([
+            "",
+            "**Evaluation scores**",
+            "",
+            "| Metric | Score |",
+            "|---|---:|",
+        ])
+        for name in METRIC_NAMES:
+            lines.append(f"| {name} | {display_score(row.get(name))} |")
+
+        for name in ("faithfulness", "context_precision", "context_recall", "factual_correctness"):
+            reason = row.get(f"{name}_reason")
+            error = row.get(f"{name}_error")
+            if reason:
+                lines.extend(["", f"**{name} explanation**", "", str(reason)])
+            elif error:
+                lines.extend(["", f"**{name} error**", "", f"`{error}`"])
+
+        lines.extend(["", "**Retrieved chunks (ranked)**", ""])
+        chunks = row.get("retrieved_sources", [])
+        if not chunks:
+            lines.append("No retrieved chunks were recorded.")
+        for chunk in chunks:
+            match = chunk.get("matches_expected")
+            if match is True:
+                match_label = "YES — expected PDF and page"
+            elif match is False:
+                match_label = "NO — different PDF or page"
+            else:
+                match_label = "NOT EVALUATED — no expected source supplied"
+            lines.extend([
+                f"### Rank {chunk.get('rank')} — {match_label}",
+                "",
+                f"- **PDF:** {chunk.get('file', 'N/A')}",
+                f"- **Page index:** {chunk.get('page_index', 'N/A')}",
+                f"- **Chunk index:** {chunk.get('chunk_index', 'N/A')}",
+                f"- **Corpus index:** {chunk.get('corpus_index', 'N/A')}",
+                f"- **Vector score:** {display_score(chunk.get('vector_score'))}",
+                f"- **BM25 score:** {display_score(chunk.get('bm25_score'))}",
+                f"- **RRF score:** {display_score(chunk.get('rrf_score'))}",
+                "",
+                "**Chunk text**",
+                "",
+                "~~~text",
+                (chunk.get("text") or "").strip(),
+                "~~~",
+                "",
+            ])
+        lines.extend(["---", ""])
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
 async def main_async(args: argparse.Namespace) -> None:
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:
@@ -118,7 +249,6 @@ async def main_async(args: argparse.Namespace) -> None:
         os.getenv("RAGAS_MODEL", "openai/gpt-oss-120b"),
         client=client,
     )
-
     metrics = {
         "faithfulness": Faithfulness(llm=judge_llm),
         "context_precision": ContextPrecision(llm=judge_llm),
@@ -130,18 +260,15 @@ async def main_async(args: argparse.Namespace) -> None:
     results = []
     for index, record in enumerate(records, 1):
         print(f"[{index}/{len(records)}] Scoring: {record['user_input']}", flush=True)
+        expected_sources = record.get("expected_sources", [])
         retrieved_sources = record.get("retrieved_sources", [])
-        source_metrics = evaluate_sources(
-            record.get("expected_sources", []),
-            retrieved_sources,
-        )
         row = {
             "user_input": record["user_input"],
             "response": record["response"],
             "reference": record["reference"],
-            "retrieved_sources": retrieved_sources,
-            "expected_sources": record.get("expected_sources", []),
-            **source_metrics,
+            "expected_sources": expected_sources,
+            "retrieved_sources": annotate_sources(expected_sources, retrieved_sources),
+            **evaluate_sources(expected_sources, retrieved_sources),
         }
         metric_inputs = {
             "faithfulness": {
@@ -176,34 +303,12 @@ async def main_async(args: argparse.Namespace) -> None:
         results.append(row)
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    fields = [
-        "user_input", "response", "reference",
-        "faithfulness", "context_precision", "context_recall", "factual_correctness",
-        "faithfulness_reason", "context_precision_reason",
-        "context_recall_reason", "factual_correctness_reason",
-        "faithfulness_error", "context_precision_error",
-        "context_recall_error", "factual_correctness_error",
-        "source_hit_at_k", "source_precision_at_k", "source_recall_at_k",
-        "expected_sources", "source_matches", "retrieved_sources",
-    ]
-    with args.output.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
-        writer.writeheader()
-        for row in results:
-            row["expected_sources"] = json.dumps(row["expected_sources"], ensure_ascii=False)
-            row["source_matches"] = json.dumps(row["source_matches"], ensure_ascii=False)
-            row["retrieved_sources"] = json.dumps(row["retrieved_sources"], ensure_ascii=False)
-            writer.writerow(row)
-
-    print(f"Evaluation report written to {args.output}")
-    for name in metrics:
-        values = [row[name] for row in results if isinstance(row.get(name), (int, float))]
+    args.output.write_text(render_report(results), encoding="utf-8")
+    print(f"Readable evaluation report written to {args.output}")
+    for name in METRIC_NAMES:
+        values = [row.get(name) for row in results if isinstance(row.get(name), (int, float))]
         average = sum(values) / len(values) if values else None
         print(f"{name}: {average:.4f}" if average is not None else f"{name}: no scores")
-    for name in ("source_hit_at_k", "source_precision_at_k", "source_recall_at_k"):
-        values = [row[name] for row in results if isinstance(row.get(name), (int, float))]
-        average = sum(values) / len(values) if values else None
-        print(f"{name}: {average:.4f}" if average is not None else f"{name}: no expected sources")
 
 
 def main() -> None:
@@ -211,7 +316,7 @@ def main() -> None:
     parser.add_argument("--input", type=Path,
                         default=Path(__file__).parent / "runs/latest.jsonl")
     parser.add_argument("--output", type=Path,
-                        default=Path(__file__).parent / "reports/latest.csv")
+                        default=Path(__file__).parent / "reports/latest.md")
     parser.add_argument("--api-url", default="http://localhost:30802",
                         help="rag-search API URL used only when the input file is missing")
     parser.add_argument("--top-k", type=int, default=5,
