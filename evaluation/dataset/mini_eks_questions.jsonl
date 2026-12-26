@@ -1,0 +1,3 @@
+{"question":"How many max replicas are allowed for non-prod EKS clusters?","reference":"The maximum allowed replicas for non-production workloads is 1.","expected_sources":[{"file":"10_AWS_EKS_Best_Practices.pdf","page_index":5}]}
+{"question":"Which region is allowed for Disaster Recovery (DR)?","reference":"The allowed secondary region for Disaster Recovery is Hyderabad (ap-south-2).","expected_sources":[{"file":"01_AWS_Basic_Foundations.pdf","page_index":4}]}
+{"question":"How can an Elastic IP be assigned to an AWS Application Load Balancer (ALB)?","reference":"The provided runbooks do not specify a method for assigning an Elastic IP directly to an Application Load Balancer.","expected_sources":[]}
