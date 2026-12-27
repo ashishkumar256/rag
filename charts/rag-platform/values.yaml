@@ -1,10 +1,9 @@
-# Vector database selection is shared by the parent chart and application subcharts.
 global:
   vectorStore: chroma
   ragFramework: langchain-core
 
 rag-parser:
-  enabled: false
+  enabled: true
   image:
     repository: ashishkumar256/rag-parser
     tag: "4"
@@ -13,40 +12,66 @@ rag-parser:
     size: 5Gi
     storageClassName: ""
   rag:
+    pdfParser: pymupdf
     pdfHeaderMargin: 55
     pdfFooterMargin: 40
 
-rag-ingestion:
+rag-chunker:
   enabled: true
   image:
-    repository: ashishkumar256/rag-ingestion
-    tag: "11"
+    repository: ashishkumar256/rag-chunker
+    tag: "1"
   parser:
     url: http://rag-parser:8000
     syncInterval: 60
+  embedder:
+    url: http://rag-embedder:8000
   batchSize: 100
+  rag:
+    chunkSize: 900
+    chunkOverlap: 150
+
+rag-embedder:
+  enabled: true
+  image:
+    repository: ashishkumar256/rag-embedder
+    tag: "1"
   rag:
     embeddingDim: 384
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
+  chroma:
+    host: rag-vectordb-chroma
+    port: 8000
+  qdrant:
+    url: http://rag-vectordb-qdrant:6333
 
 rag-search:
   enabled: true
   image:
     repository: ashishkumar256/rag-search
-    tag: "9"
+    tag: "10"
   rag:
     embeddingDim: 384
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
     topK: 5
-  reranker:
-    enabled: true
-    model: BAAI/bge-reranker-base
+  chunker:
+    url: http://rag-chunker:8000
+  distiller:
+    url: http://rag-distiller:8000
   groq:
     model: openai/gpt-oss-120b
   credentials:
     groqApiKey: ""
+
+rag-distiller:
+  enabled: true
+  image:
+    repository: ashishkumar256/rag-distiller
+    tag: "1"
+  reranker:
+    model: BAAI/bge-reranker-base
 
 chroma:
   image:
