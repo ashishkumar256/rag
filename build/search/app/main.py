@@ -25,6 +25,7 @@ dependency_status: dict[str, str] = {
     "embedding_model": "starting",
     "distiller": "loading",
     "chunker_api": "starting",
+    "corpus": "starting",
 }
 
 
@@ -55,6 +56,7 @@ def check_dependencies() -> dict[str, str]:
         "embedding_model": "loaded" if backend is not None else "not_loaded",
         "distiller": "available" if distiller_ok else "unavailable",
         "chunker_api": "available" if chunker_ok else "unavailable",
+        "corpus": "not_required" if get_vector_store() == "qdrant" else ("loaded" if corpus_digest is not None else "not_loaded"),
     }
 
 
