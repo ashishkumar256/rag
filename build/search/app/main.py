@@ -12,7 +12,8 @@ from common.config import get_framework, get_vector_store
 from common.qdrant_hybrid import bm25_index_ready
 from common.schemas import AskRequest, AskResponse, Source
 
-STORE_API_URL = os.getenv("STORE_API_URL", "http://rag-ingestion:8000").rstrip("/")
+CHUNKER_API_URL = os.getenv("CHUNKER_API_URL", "http://rag-chunker:8000").rstrip("/")
+DISTILLER_API_URL = os.getenv("DISTILLER_API_URL", "http://rag-distiller:8000").rstrip("/")
 TOP_K = int(os.getenv("TOP_K", "5"))
 
 backend = None
@@ -22,8 +23,8 @@ corpus_digest: str | None = None
 dependency_status: dict[str, str] = {
     "vector_db": "starting",
     "embedding_model": "starting",
-    "reranker": "loading",
-    "ingestion_api": "not_required",
+    "distiller": "loading",
+    "chunker_api": "starting",
 }
 
 
@@ -47,15 +48,13 @@ def check_dependencies() -> dict[str, str]:
         host = os.getenv("CHROMA_HOST", "rag-vectordb-chroma")
         port = os.getenv("CHROMA_PORT", "8000")
         vector_ok = check_http(f"http://{host}:{port}/api/v1/heartbeat")
-    ingestion_ok = (
-        check_http(f"{STORE_API_URL}/internal/corpus")
-        if get_vector_store() != "qdrant" else True
-    )
+    chunker_ok = check_http(f"{CHUNKER_API_URL}/health/ready")
+    distiller_ok = check_http(f"{DISTILLER_API_URL}/health/ready")
     return {
         "vector_db": "available" if vector_ok else "unavailable",
         "embedding_model": "loaded" if backend is not None else "not_loaded",
-        "reranker": "loaded" if backend is not None and getattr(backend, "reranker", None) is not None else "not_loaded",
-        "ingestion_api": "available" if ingestion_ok else ("not_required" if get_vector_store() == "qdrant" else "unavailable"),
+        "distiller": "available" if distiller_ok else "unavailable",
+        "chunker_api": "available" if chunker_ok else "unavailable",
     }
 
 
@@ -68,9 +67,9 @@ async def dependency_monitor():
         await asyncio.sleep(10)
 
 
-def sync_corpus_from_ingestion() -> None:
+def sync_corpus_from_chunker() -> None:
     global indexed_chunks, indexed_files, corpus_digest
-    with urllib.request.urlopen(f"{STORE_API_URL}/internal/corpus", timeout=30) as response:
+    with urllib.request.urlopen(f"{CHUNKER_API_URL}/internal/corpus", timeout=30) as response:
         payload = json.loads(response.read().decode("utf-8"))
     chunks = payload.get("chunks", [])
     digest = hashlib.sha256(json.dumps(chunks, sort_keys=True).encode()).hexdigest()
@@ -88,32 +87,15 @@ def sync_corpus_from_ingestion() -> None:
 async def periodic_corpus_sync():
     while True:
         try:
-            await asyncio.to_thread(sync_corpus_from_ingestion)
+            await asyncio.to_thread(sync_corpus_from_chunker)
         except Exception as exc:
             print(f"Ingestion corpus sync failed: {exc}", flush=True)
         await asyncio.sleep(60)
-
-async def reranker_initialization_loop():
-    """Load or recover the mandatory reranker without blocking FastAPI startup."""
-    retry_delay = 5
-    while True:
-        if backend is not None and getattr(backend, "reranker", None) is None:
-            try:
-                await asyncio.to_thread(backend.initialize_reranker)
-                print("Reranker is loaded and validated; Search can become Ready", flush=True)
-                retry_delay = 5
-            except Exception as exc:
-                print(f"Reranker initialization failed: {exc}. Retrying in {retry_delay}s", flush=True)
-                await asyncio.sleep(retry_delay)
-                retry_delay = min(retry_delay * 2, 60)
-                continue
-        await asyncio.sleep(5)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global backend
     backend = create_backend("search")
-    reranker_task = asyncio.create_task(reranker_initialization_loop())
     dependency_task = asyncio.create_task(dependency_monitor())
     corpus_task = None
     if get_vector_store() != "qdrant":
@@ -123,12 +105,11 @@ async def lifespan(_: FastAPI):
             print(f"Initial corpus sync deferred: {exc}", flush=True)
         corpus_task = asyncio.create_task(periodic_corpus_sync())
     yield
-    reranker_task.cancel()
     dependency_task.cancel()
     if corpus_task is not None:
         corpus_task.cancel()
     await asyncio.gather(
-        *(task for task in (reranker_task, dependency_task, corpus_task) if task is not None),
+        *(task for task in (dependency_task, corpus_task) if task is not None),
         return_exceptions=True,
     )
 
@@ -142,8 +123,6 @@ def health_live():
 @app.get("/health/ready")
 def health_ready():
     dependencies = dict(dependency_status)
-    if backend is not None and getattr(backend, "reranker", None) is None:
-        dependencies["reranker"] = "not_loaded"
     unavailable = {
         name: value for name, value in dependencies.items()
         if value not in ("available", "loaded", "not_required")
@@ -175,9 +154,28 @@ def health():
 def ask(request: AskRequest):
     health_ready()
     try:
-        retrieved = backend.retrieve(request.question, request.top_k or TOP_K)
+        requested_top_k = request.top_k or TOP_K
+        candidate_limit = max(requested_top_k * 3, 15)
+        retrieved = backend.retrieve(request.question, candidate_limit)
         if not retrieved:
             raise HTTPException(status_code=404, detail="No matching runbook content found")
+        docs_payload = [
+            {"index": index, "text": doc.page_content if hasattr(doc, "page_content") else doc.content}
+            for index, doc in enumerate(retrieved)
+        ]
+        rerank_request = urllib.request.Request(
+            f"{DISTILLER_API_URL}/rerank",
+            data=json.dumps({"question": request.question, "documents": docs_payload}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(rerank_request, timeout=120) as response:
+            ranked = json.loads(response.read().decode("utf-8")).get("documents", [])
+        retrieved = [retrieved[int(item["index"])] for item in ranked]
+        for doc, item in zip(retrieved, ranked):
+            metadata = doc.metadata if hasattr(doc, "metadata") else doc.meta
+            metadata["reranker_score"] = float(item["reranker_score"])
+        retrieved = retrieved[:requested_top_k]
         answer = backend.generate_answer(request.question, retrieved)
         sources = []
         seen = set()
