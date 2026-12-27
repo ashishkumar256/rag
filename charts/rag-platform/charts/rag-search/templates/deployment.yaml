@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/component: search
     spec:
       containers:
-        - name: search
+        - name: api
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
@@ -45,10 +45,10 @@ spec:
               value: {{ .Values.rag.embeddingModel | quote }}
             - name: TOP_K
               value: {{ .Values.rag.topK | quote }}
-            - name: RERANKER_ENABLED
-              value: {{ .Values.reranker.enabled | quote }}
-            - name: RERANKER_MODEL
-              value: {{ .Values.reranker.model | quote }}
+            - name: CHUNKER_API_URL
+              value: {{ .Values.chunker.url | default "http://rag-chunker:8000" | quote }}
+            - name: DISTILLER_API_URL
+              value: {{ .Values.distiller.url | default "http://rag-distiller:8000" | quote }}
             - name: GROQ_MODEL
               value: {{ .Values.groq.model | quote }}
             - name: GROQ_API_KEY
