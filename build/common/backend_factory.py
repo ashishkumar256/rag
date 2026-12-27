@@ -7,5 +7,5 @@ def create_backend(service_role: str):
     else:
         from common.backends.haystack_backend import RAGBackend
     # The backend's internal role selects document vs query embedding initialization.
-    backend_role = "store" if service_role == "ingestion" else "search"
+    backend_role = "store" if service_role in {"ingestion", "embedder"} else "search"
     return RAGBackend(get_backend_config(backend_role))
