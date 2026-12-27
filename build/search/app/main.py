@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import os
+import uuid
 import urllib.request
 from contextlib import asynccontextmanager
 
@@ -11,6 +12,7 @@ from common.backend_factory import create_backend
 from common.config import get_vector_store
 from common.qdrant_hybrid import bm25_index_ready
 from common.schemas import AskRequest, AskResponse, Source
+from common.checkpoints import checkpoint, checkpoint_status
 
 CHUNKER_API_URL = os.getenv("CHUNKER_API_URL", "http://rag-chunker:8000").rstrip("/")
 DISTILLER_API_URL = os.getenv("DISTILLER_API_URL", "http://rag-distiller:8000").rstrip("/")
@@ -144,6 +146,7 @@ def health_status():
         "dependencies": dependency_status,
         "indexed_chunks": len(indexed_chunks),
         "indexed_files": sorted(indexed_files),
+        "checkpoint": checkpoint_status("search"),
     }
 
 
@@ -155,6 +158,8 @@ def health():
 @app.post("/ask", response_model=AskResponse)
 def ask(request: AskRequest):
     health_ready()
+    request_id = str(uuid.uuid4())
+    checkpoint("search", request_id, "request", "in_progress")
     try:
         requested_top_k = request.top_k or TOP_K
         candidate_limit = max(requested_top_k * 3, 15)
@@ -212,10 +217,13 @@ def ask(request: AskRequest):
                     rrf_score=round(float(metadata["rrf_score"]), 6) if metadata.get("rrf_score") is not None else None,
                     reranker_score=round(float(metadata["reranker_score"]), 6) if metadata.get("reranker_score") is not None else None,
                 ))
+        checkpoint("search", request_id, "request", "completed", sources=len(sources))
         return AskResponse(answer=answer, sources=sources)
-    except HTTPException:
+    except HTTPException as exc:
+        checkpoint("search", request_id, "request", "failed", error=str(exc.detail))
         raise
     except Exception as exc:
+        checkpoint("search", request_id, "request", "failed", error=str(exc))
         raise HTTPException(status_code=500, detail=str(exc))
 
 @app.get("/documents")
