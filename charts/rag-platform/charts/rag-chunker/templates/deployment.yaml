@@ -25,6 +25,8 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            - name: REDIS_URL
+              value: {{ .Values.global.redisUrl | default "redis://rag-valkey:6379/0" | quote }}
             - name: PARSER_API_URL
               value: {{ .Values.parser.url | default "http://rag-parser:8000" | quote }}
             - name: EMBEDDER_API_URL
