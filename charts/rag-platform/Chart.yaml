@@ -2,8 +2,8 @@ apiVersion: v2
 name: rag-platform
 description: Umbrella chart for the RAG platform services and vector database
 type: application
-version: 0.2.0
-appVersion: "4.0.0"
+version: 0.3.0
+appVersion: "5.0.0"
 dependencies:
   - name: rag-parser
     version: 0.1.0
