@@ -43,3 +43,10 @@ def checkpoint_status(service: str) -> dict:
         return {"service": service, "run_id": None, "items": {}}
     items = redis_client.hgetall(f"rag:checkpoint:{service}:{run_id}")
     return {"service": service, "run_id": run_id, "items": {k: json.loads(v) for k, v in items.items()}}
+
+
+def checkpoint_store_ready() -> bool:
+    try:
+        return bool(client().ping())
+    except Exception:
+        return False
