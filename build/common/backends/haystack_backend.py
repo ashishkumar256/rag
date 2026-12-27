@@ -44,7 +44,6 @@ class RAGBackend:
         self.bm25: BM25Okapi | None = None
         self.documents: list[HaystackDocument] = []
         self.generator = None
-        self.reranker = None
 
     def _create_store(self):
         if self.config["vector_store"] == "chroma":
