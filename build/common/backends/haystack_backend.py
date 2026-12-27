@@ -46,38 +46,6 @@ class RAGBackend:
         self.generator = None
         self.reranker = None
 
-    def initialize_reranker(self) -> None:
-        """Load and smoke-test the mandatory Search reranker in this process."""
-        if not self.config.get("reranker_enabled", False):
-            raise RuntimeError("RERANKER_ENABLED must be true for the Search service")
-        model_name = self.config["reranker_model"]
-        print(f"Loading reranker model: {model_name}", flush=True)
-        model = TextCrossEncoder(model_name=model_name)
-        test_scores = list(model.rerank(
-            "reranker initialization check",
-            ["This is a reranker initialization check."],
-        ))
-        if len(test_scores) != 1:
-            raise RuntimeError("Reranker validation returned an unexpected number of scores")
-        self.reranker = model
-
-    def _rerank_candidates(self, question: str, candidates: list[Any]) -> None:
-        model = self.reranker
-        if model is None:
-            raise RuntimeError("Reranker is not ready")
-        try:
-            scores = list(model.rerank(question, [doc.content for doc in candidates]))
-            if len(scores) != len(candidates):
-                raise RuntimeError("Reranker returned an unexpected number of scores")
-            for doc, score in zip(candidates, scores):
-                doc.meta["reranker_score"] = float(score)
-            candidates.sort(
-                key=lambda doc: doc.meta["reranker_score"], reverse=True
-            )
-        except Exception as exc:
-            self.reranker = None
-            raise RuntimeError("Reranker inference failed; Search is temporarily unavailable") from exc
-
     def _create_store(self):
         if self.config["vector_store"] == "chroma":
             return ChromaDocumentStore(
