@@ -1,6 +1,6 @@
 # RAG application services
 
-The application is split into independent ingestion and search applications. Only reusable configuration, backend selection, and API schemas live in `common/`.
+The platform is split into six workloads. Shared backend selection, vector-store helpers, and API schemas live in `common/`.
 
 ```text
 build/
@@ -9,14 +9,11 @@ build/
 │   ├── config.py
 │   ├── schemas.py
 │   └── backends/
-├── ingestion/
-│   ├── app/main.py
-│   ├── Dockerfile
-│   └── requirements.txt
-└── search/
-    ├── app/main.py
-    ├── Dockerfile
-    └── requirements.txt
+├── parser/
+├── chunker/
+├── embedder/
+├── search/
+└── distiller/
 ```
 
 ## Build images
@@ -24,10 +21,13 @@ build/
 Run from the repository root:
 
 ```bash
-docker build -f build/ingestion/Dockerfile -t rag-ingestion:local ./build
+docker build --build-arg PDF_PARSER=pymupdf -f build/parser/Dockerfile -t rag-parser:local ./build
+docker build -f build/chunker/Dockerfile -t rag-chunker:local ./build
+docker build -f build/embedder/Dockerfile -t rag-embedder:local ./build
 docker build -f build/search/Dockerfile -t rag-search:local ./build
+docker build -f build/distiller/Dockerfile -t rag-distiller:local ./build
 ```
 
-Each Dockerfile copies only its own FastAPI application plus the shared `common/` package. Ingestion includes PDF parsing dependencies; search does not.
+The parser extracts page-level text. Chunker reads the parser API, produces stable chunk IDs and source metadata, and posts chunk batches to embedder. Embedder owns document embedding and vector indexing. Search owns query embedding, dense/BM25 retrieval, and RRF. Distiller owns the cross-encoder and reranks candidates before Search sends context to Groq.
 
-Both services must use matching `RAG_FRAMEWORK`, `VECTOR_STORE`, `EMBED_MODEL`, embedding dimension, and collection. Ingestion parses, chunks, embeds, and indexes runbooks. Search synchronizes chunk text from the ingestion internal corpus API and performs hybrid retrieval and Groq generation.
+Set `RAG_FRAMEWORK` to `langchain-core` or `haystack` and `VECTOR_STORE` to `chroma` or `qdrant`. Keep embedding model, dimension, and collection consistent between embedder and search.
