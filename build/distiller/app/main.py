@@ -1,7 +1,7 @@
 import asyncio, os, uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
-from common.checkpoints import checkpoint, checkpoint_status
+from common.checkpoints import checkpoint, checkpoint_status, checkpoint_store_ready
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 
 MODEL=os.getenv("RERANKER_MODEL","BAAI/bge-reranker-base")
@@ -27,6 +27,7 @@ def live(): return {"status":"ok","service":"distiller"}
 @app.get("/health/ready")
 def ready():
     if model is None: raise HTTPException(503,detail=state)
+    if not checkpoint_store_ready(): raise HTTPException(503,detail="Valkey checkpoint store is unavailable")
     return {"status":"ready","service":"distiller","model":MODEL}
 @app.get("/health/status")
 def status():
