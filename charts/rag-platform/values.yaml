@@ -9,6 +9,10 @@ valkey:
   persistence:
     size: 2Gi
     storageClassName: ""
+  service:
+    type: NodePort
+    port: 6379
+    nodePort: 30635
 
 rag-parser:
   enabled: true
