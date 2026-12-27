@@ -1,4 +1,5 @@
 import os
+import hashlib
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -9,6 +10,7 @@ from langchain_core.documents import Document
 from common.backend_factory import create_backend
 from common.config import get_vector_store
 from common.qdrant_hybrid import ensure_bm25_index
+from common.checkpoints import checkpoint, checkpoint_done, checkpoint_status
 
 backend = None
 index_status = {
@@ -36,7 +38,9 @@ def ready():
 
 @app.get("/index/status")
 def get_index_status():
-    return index_status
+    result=dict(index_status)
+    result["checkpoint"]=checkpoint_status("embedder")
+    return result
 
 @app.post("/index/complete")
 def complete_index(payload: dict):
@@ -66,8 +70,15 @@ def index(payload: dict):
             "stored": 0, "failed": 0, "pending": 0, "errors": [],
             "last_run": None,
         })
+    chunk_ids = [str(item.get("metadata", {}).get("chunk_id", "")) for item in items]
+    batch_key = hashlib.sha256("|".join(chunk_ids).encode()).hexdigest()
+    if checkpoint_done("embedder", run_id, batch_key):
+        index_status["received"] += len(items)
+        index_status["stored"] += len(items)
+        return {"status": "already_stored", "run_id": run_id, "received": len(items), "stored": len(items), "failed": 0}
     index_status["received"] += len(items)
     index_status["pending"] += len(items)
+    checkpoint("embedder", run_id, batch_key, "in_progress", chunks=len(items))
     try:
         docs = [
             Document(page_content=item["page_content"], metadata=item.get("metadata", {}))
@@ -82,6 +93,7 @@ def index(payload: dict):
                 os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333"),
                 os.getenv("QDRANT_COLLECTION", "eks_runbooks"),
             )
+        checkpoint("embedder", run_id, batch_key, "completed", chunks=len(docs), chunk_ids=chunk_ids)
         index_status["stored"] += len(docs)
         index_status["pending"] -= len(docs)
         index_status["state"] = "indexing"
@@ -90,6 +102,7 @@ def index(payload: dict):
             "stored": len(docs), "failed": 0,
         }
     except Exception as exc:
+        checkpoint("embedder", run_id, batch_key, "failed", chunks=len(items), error=str(exc))
         failed = len(items)
         index_status["failed"] += failed
         index_status["pending"] -= failed
