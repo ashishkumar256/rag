@@ -10,7 +10,7 @@ rag-parser:
   service:
     type: NodePort
     port: 8000
-    nodePort: 30800
+    nodePort: 30801
   storage:
     accessMode: ReadWriteOnce
     size: 5Gi
@@ -28,7 +28,7 @@ rag-chunker:
   service:
     type: NodePort
     port: 8000
-    nodePort: 30801
+    nodePort: 30802
   parser:
     url: http://rag-parser:8000
     syncInterval: 60
@@ -66,7 +66,7 @@ rag-search:
   service:
     type: NodePort
     port: 8000
-    nodePort: 30802
+    nodePort: 30800
   rag:
     embeddingDim: 384
     collection: eks_runbooks
