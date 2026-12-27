@@ -1,1 +1,4 @@
-fastapi==0.115.6\nuvicorn[standard]==0.32.1\nlangchain-core>=0.3.0,<2.0\nlangchain-text-splitters>=0.3.3,<2.0\n
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+langchain-core>=0.3.0,<2.0
+langchain-text-splitters>=0.3.3,<2.0
