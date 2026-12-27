@@ -10,7 +10,7 @@ image:
 service:
   type: NodePort
   port: 8000
-  nodePort: 30802
+  nodePort: 30800
 
 rag:
   embeddingDim: 384
