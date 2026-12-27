@@ -4,7 +4,6 @@ import hashlib
 from typing import Any
 
 import chromadb
-from fastembed.rerank.cross_encoder import TextCrossEncoder
 from haystack_integrations.components.retrievers.qdrant import QdrantEmbeddingRetriever
 from haystack_integrations.document_stores.qdrant import QdrantDocumentStore
 from haystack import Document as HaystackDocument
@@ -164,8 +163,6 @@ class RAGBackend:
             semantic = [_qdrant_document(point, "vector_score") for point in dense_points]
             keyword = [_qdrant_document(point, "bm25_score") for point in keyword_points]
             candidates = _rrf([semantic, keyword], limit)
-            if candidates:
-                self._rerank_candidates(question, candidates)
             return candidates[:top_k]
 
         semantic = self.retriever.run(
@@ -192,10 +189,8 @@ class RAGBackend:
                 doc.meta["bm25_score"] = float(scores[index])
                 keyword.append(doc)
 
-        # Keep a wider RRF candidate pool; the cross-encoder then refines its order.
+        # The independent rag-distiller service performs cross-encoder reranking.
         candidates = _rrf([semantic, keyword], limit)
-        if candidates:
-            self._rerank_candidates(question, candidates)
         return candidates[:top_k]
 
     def generate_answer(self, question: str, documents: list[HaystackDocument]) -> str:
