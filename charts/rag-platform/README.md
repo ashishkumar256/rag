@@ -18,8 +18,8 @@ global:
 - `rag-chunker`: selected framework container (`langchain` or `haystack`).
 - `rag-embedder`: `fastembed` container, responsible for embedding and indexing.
 - `rag-vectordb`: Qdrant or Chroma.
-- `rag-search`: `api` container; retrieval, RRF, API orchestration and LLM calls.
 - `rag-distiller`: `reranker` container; owns the cross-encoder model.
+- `rag-search`: `api` container; retrieval, RRF, API orchestration and LLM calls.
 
 Index flow: parser → chunker → embedder → vector database.
 

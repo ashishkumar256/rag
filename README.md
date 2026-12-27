@@ -10,8 +10,8 @@ A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF
 | `rag-chunker` | `langchain` or `haystack` | Split parsed pages into stable chunks and preserve source metadata |
 | `rag-embedder` | `fastembed` | Generate document embeddings and index chunks |
 | `rag-vectordb` | `qdrant` or `chroma` | Persist vectors and retrieval payloads |
-| `rag-search` | `api` | Query embedding, hybrid retrieval, RRF, orchestration and Groq answer generation |
 | `rag-distiller` | `reranker` | Cross-encoder reranking of the RRF candidate set |
+| `rag-search` | `api` | Query embedding, hybrid retrieval, RRF, orchestration and Groq answer generation |
 
 Indexing flow: **parser → chunker → embedder → vectordb**.
 
@@ -27,14 +27,14 @@ Run from the repository root:
 docker build --build-arg PDF_PARSER=pymupdf -f build/parser/Dockerfile -t ashishkumar256/rag-parser:4 ./build
 docker build -f build/chunker/Dockerfile -t ashishkumar256/rag-chunker:1 ./build
 docker build -f build/embedder/Dockerfile -t ashishkumar256/rag-embedder:1 ./build
-docker build -f build/search/Dockerfile -t ashishkumar256/rag-search:10 ./build
 docker build -f build/distiller/Dockerfile -t ashishkumar256/rag-distiller:1 ./build
+docker build -f build/search/Dockerfile -t ashishkumar256/rag-search:10 ./build
 
-docker push ashishkumar256/rag-parser:4
+docker push ashishkumar256/rag-parser:1
 docker push ashishkumar256/rag-chunker:1
 docker push ashishkumar256/rag-embedder:1
-docker push ashishkumar256/rag-search:10
 docker push ashishkumar256/rag-distiller:1
+docker push ashishkumar256/rag-search:1
 ```
 
 Use `PDF_PARSER=pymupdf4llm` or `PDF_PARSER=docling` at parser build time to select another parser.
