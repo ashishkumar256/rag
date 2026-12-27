@@ -24,7 +24,7 @@ rag-chunker:
   enabled: true
   image:
     repository: ashishkumar256/rag-chunker
-    tag: "2"
+    tag: "3"
   service:
     type: NodePort
     port: 8000
