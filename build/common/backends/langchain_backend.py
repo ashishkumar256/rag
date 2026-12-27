@@ -8,7 +8,6 @@ import chromadb
 from qdrant_client.http.models import Distance
 from langchain_qdrant import QdrantVectorStore
 from fastembed import TextEmbedding
-from fastembed.rerank.cross_encoder import TextCrossEncoder
 from langchain_chroma import Chroma
 from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
@@ -152,8 +151,6 @@ class RAGBackend:
             semantic = [_qdrant_document(point, "vector_score") for point in dense_points]
             keyword = [_qdrant_document(point, "bm25_score") for point in keyword_points]
             candidates = _rrf([semantic, keyword], limit)
-            if candidates:
-                self._rerank_candidates(question, candidates)
             return candidates[:top_k]
 
         if self.vectorstore is None:
@@ -173,10 +170,8 @@ class RAGBackend:
                 doc.metadata["bm25_score"] = float(scores[index])
                 keyword.append(doc)
 
-        # Keep a wider RRF candidate pool; the cross-encoder then refines its order.
+        # The independent rag-distiller service performs cross-encoder reranking.
         candidates = _rrf([semantic, keyword], limit)
-        if candidates:
-            self._rerank_candidates(question, candidates)
         return candidates[:top_k]
 
     def generate_answer(self, question: str, documents: list[Document]) -> str:
