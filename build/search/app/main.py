@@ -51,13 +51,21 @@ def check_dependencies() -> dict[str, str]:
         host = os.getenv("CHROMA_HOST", "rag-vectordb-chroma")
         port = os.getenv("CHROMA_PORT", "8000")
         vector_ok = check_http(f"http://{host}:{port}/api/v1/heartbeat")
-    chunker_ok = check_http(f"{CHUNKER_API_URL}/health/ready")
+    # Qdrant is queried directly by Search. Chunker is an ingestion dependency,
+    # not a query-time dependency. Chroma still needs Chunker for corpus sync.
+    chunker_ok = (
+        check_http(f"{CHUNKER_API_URL}/health/ready")
+        if get_vector_store() != "qdrant"
+        else None
+    )
     distiller_ok = check_http(f"{DISTILLER_API_URL}/health/ready")
     return {
         "vector_db": "available" if vector_ok else "unavailable",
         "embedding_model": "loaded" if backend is not None else "not_loaded",
         "distiller": "available" if distiller_ok else "unavailable",
-        "chunker_api": "available" if chunker_ok else "unavailable",
+        "chunker_api": (
+            "available" if chunker_ok else "unavailable"
+        ) if chunker_ok is not None else "not_required",
         "corpus": "not_required" if get_vector_store() == "qdrant" else ("loaded" if corpus_digest is not None else "not_loaded"),
         "checkpoint_store": "available" if checkpoint_store_ready() else "unavailable",
     }
