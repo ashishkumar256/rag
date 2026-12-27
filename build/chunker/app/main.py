@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from common.checkpoints import checkpoint, checkpoint_done, checkpoint_status
+from common.checkpoints import checkpoint, checkpoint_done, checkpoint_status, checkpoint_store_ready
 
 PARSER_URL=os.getenv("PARSER_API_URL","http://rag-parser:8000").rstrip("/")
 EMBEDDER_URL=os.getenv("EMBEDDER_API_URL","http://rag-embedder:8000").rstrip("/")
@@ -118,6 +118,7 @@ def ready():
     dependencies = {
         "parser": dependency_ready(PARSER_URL),
         "embedder": dependency_ready(EMBEDDER_URL),
+        "checkpoint_store": checkpoint_store_ready(),
     }
     if not all(dependencies.values()):
         raise HTTPException(503, detail={
