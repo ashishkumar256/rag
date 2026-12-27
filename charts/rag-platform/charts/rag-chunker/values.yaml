@@ -1,3 +1,12 @@
+fullnameOverride: rag-chunker
+replicaCount: 1
+image:
+  repository: ashishkumar256/rag-chunker
+  tag: "1"
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 8000
 parser:
   url: http://rag-parser:8000
   syncInterval: 60
