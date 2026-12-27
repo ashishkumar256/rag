@@ -40,6 +40,7 @@ def sync():
         cid=hashlib.sha256(doc.page_content.encode()).hexdigest()[:16]
         doc.metadata.update({"chunk_index":ci,"corpus_index":i,"chunk_id":f"{source}:{page}:{ci}:{cid}"})
         output.append({"page_content":doc.page_content,"metadata":doc.metadata})
+    status.update({"state": "indexing", "error": None})
     for offset in range(0, len(output), BATCH_SIZE):
         post("/index", {"chunks": output[offset:offset + BATCH_SIZE], "parser_digest": new_digest})
     chunks=output; files=sorted(set(newfiles)); digest=new_digest
