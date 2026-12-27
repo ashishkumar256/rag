@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, HTTPException
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+from common.checkpoints import checkpoint, checkpoint_done, checkpoint_status
 
 PARSER_URL=os.getenv("PARSER_API_URL","http://rag-parser:8000").rstrip("/")
 EMBEDDER_URL=os.getenv("EMBEDDER_API_URL","http://rag-embedder:8000").rstrip("/")
@@ -31,7 +32,7 @@ def sync():
             status["state"]="completed"
         return status
 
-    run_id=str(uuid.uuid4())
+    run_id=new_digest
     status.update({"state":"indexing","run_id":run_id,"files":len(documents),"chunks":0,"received":0,"stored":0,"failed":0,"pending":0,"last_run":None,"error":None})
     splitter=RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE,chunk_overlap=CHUNK_OVERLAP,separators=["\n## ","\n### ","\n",". "," ",""])
     per_file={}; output=[]; corpus_index=0
@@ -55,7 +56,13 @@ def sync():
                     output.append(record); batch_chunks.append(record); corpus_index+=1
                 for chunk_offset in range(0,len(batch_chunks),BATCH_SIZE):
                     batch=batch_chunks[chunk_offset:chunk_offset+BATCH_SIZE]
-                    status["received"]+=len(batch); status["pending"]+=len(batch)
+                    batch_key=hashlib.sha256("|".join(str(x["metadata"]["chunk_id"]) for x in batch).encode()).hexdigest()
+                    status["received"]+=len(batch)
+                    if checkpoint_done("chunker", run_id, batch_key):
+                        status["stored"]+=len(batch)
+                        continue
+                    status["pending"]+=len(batch)
+                    checkpoint("chunker", run_id, batch_key, "in_progress", chunks=len(batch))
                     try:
                         result=post("/index",{"chunks":batch,"parser_digest":new_digest,"run_id":run_id})
                         stored=int(result.get("stored",0))
@@ -64,12 +71,15 @@ def sync():
                         status["pending"]-=len(batch)
                         if failed or stored!=len(batch):
                             raise RuntimeError(f"Embedder acknowledged {stored}/{len(batch)} stored chunks")
+                        checkpoint("chunker", run_id, batch_key, "completed", chunks=len(batch))
                     except Exception as exc:
                         if status["pending"]>=len(batch):
                             status["failed"]+=len(batch); status["pending"]-=len(batch)
+                        checkpoint("chunker", run_id, batch_key, "failed", chunks=len(batch), error=str(exc))
                         raise RuntimeError(f"Embedder batch failed: {exc}") from exc
                 offset+=len(page_data)
         completion=post("/index/complete", {"run_id":run_id})
+        checkpoint("chunker", run_id, "__run__", "completed", chunks=corpus_index, files=len(documents))
         chunks=output; files=new_files; digest=new_digest
         status.update({"chunks":len(chunks),"files":len(files),"last_run":datetime.now(timezone.utc).isoformat(),"error":None})
         # The authoritative success condition is exact stored-vs-received equality.
@@ -123,7 +133,10 @@ def ready():
 
 @app.get("/health/status")
 @app.get("/index/status")
-def index_status(): return status
+def index_status():
+    result=dict(status)
+    result["checkpoint"]=checkpoint_status("chunker")
+    return result
 
 @app.get("/internal/corpus")
 def corpus(): return {"chunks":chunks,"files":files,"parser_digest":digest}
