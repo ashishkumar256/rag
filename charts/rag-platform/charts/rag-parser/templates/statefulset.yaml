@@ -28,6 +28,8 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            - name: REDIS_URL
+              value: {{ .Values.global.redisUrl | default "redis://rag-valkey:6379/0" | quote }}
             - name: PDF_PARSER
               value: {{ .Values.rag.pdfParser | default "pymupdf" | quote }}
             - name: PDF_DIR
