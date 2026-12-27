@@ -236,7 +236,7 @@ def main() -> None:
         "--output", type=Path,
         default=Path(__file__).parent / "reports/latest_report.json",
     )
-    parser.add_argument("--api-url", default="http://localhost:30802")
+    parser.add_argument("--api-url", default="http://localhost:30800")
     parser.add_argument("--top-k", type=int, default=5)
     parser.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args()
