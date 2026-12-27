@@ -90,15 +90,36 @@ async def worker():
 async def lifespan(app):
     task=asyncio.create_task(worker()); yield; task.cancel(); await asyncio.gather(task,return_exceptions=True)
 
-app=FastAPI(title="RAG Chunker",version="1.1.0",lifespan=lifespan)
+app=FastAPI(title="RAG Chunker",version="1.2.0",lifespan=lifespan)
 
 @app.get("/health/live")
 def live(): return {"status":"ok","service":"chunker"}
 
+def dependency_ready(base_url):
+    try:
+        with urllib.request.urlopen(base_url.rstrip("/") + "/health/ready", timeout=3) as response:
+            return response.status == 200
+    except Exception:
+        return False
+
+
 @app.get("/health/ready")
 def ready():
-    if status["state"] not in ("completed",): raise HTTPException(503,detail=status)
-    return {"status":"ready","service":"chunker"}
+    dependencies = {
+        "parser": dependency_ready(PARSER_URL),
+        "embedder": dependency_ready(EMBEDDER_URL),
+    }
+    if not all(dependencies.values()):
+        raise HTTPException(503, detail={
+            "status": "not_ready",
+            "service": "chunker",
+            "dependencies": dependencies,
+        })
+    return {
+        "status": "ready",
+        "service": "chunker",
+        "dependencies": dependencies,
+    }
 
 @app.get("/health/status")
 @app.get("/index/status")
