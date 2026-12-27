@@ -1,2 +1,11 @@
+fullnameOverride: rag-distiller
+replicaCount: 1
+image:
+  repository: ashishkumar256/rag-distiller
+  tag: "1"
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 8000
 reranker:
   model: BAAI/bge-reranker-base
