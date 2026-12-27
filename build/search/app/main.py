@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 
 from common.backend_factory import create_backend
-from common.config import get_framework, get_vector_store
+from common.config import get_vector_store
 from common.qdrant_hybrid import bm25_index_ready
 from common.schemas import AskRequest, AskResponse, Source
 
@@ -187,7 +187,7 @@ def ask(request: AskRequest):
             chunk_index = metadata.get("chunk_index")
             if chunk_index is None:
                 raise ValueError(
-                    "Retrieved chunk is missing chunk_index; re-run ingestion to rebuild the index"
+                    "Retrieved chunk is missing chunk_index; re-run the chunker and embedder pipeline to rebuild the index"
                 )
             chunk_index = int(chunk_index)
             corpus_index = metadata.get("corpus_index")
