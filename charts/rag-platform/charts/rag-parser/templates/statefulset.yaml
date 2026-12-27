@@ -21,7 +21,7 @@ spec:
       securityContext:
         fsGroup: 10001
       containers:
-        - name: parser
+        - name: {{ .Values.rag.pdfParser | default "pymupdf" }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
@@ -73,7 +73,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 2
             failureThreshold: 3
-        - name: runbooks-sync
+        - name: sync
           image: {{ .Values.runbooks.image | quote }}
           args:
             - --repo={{ .Values.runbooks.repository }}
