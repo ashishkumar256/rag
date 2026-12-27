@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Query
 
-from common.checkpoints import checkpoint, checkpoint_status
+from common.checkpoints import checkpoint, checkpoint_status, checkpoint_store_ready
 
 PDF_PARSER = os.getenv("PDF_PARSER", os.getenv("BUILT_PDF_PARSER", "pymupdf")).strip().lower()
 SUPPORTED_PARSERS = {"pymupdf", "pymupdf4llm", "docling"}
@@ -275,6 +275,8 @@ def health_live():
 
 @app.get("/health/ready")
 def health_ready():
+    if not checkpoint_store_ready():
+        raise HTTPException(status_code=503, detail="Valkey checkpoint store is unavailable")
     return {"status": "ready", "service": "parser"}
 
 
