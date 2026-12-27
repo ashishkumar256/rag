@@ -38,6 +38,22 @@ def ready():
 def get_index_status():
     return index_status
 
+@app.post("/index/complete")
+def complete_index(payload: dict):
+    run_id = payload.get("run_id")
+    if not run_id or index_status["run_id"] != run_id:
+        raise HTTPException(409, detail="Unknown or stale indexing run_id")
+    if index_status["pending"] != 0:
+        raise HTTPException(409, detail={
+            "message": "Cannot complete while batches are pending",
+            "index_status": index_status,
+        })
+    index_status["state"] = (
+        "completed" if index_status["failed"] == 0 else "completed_with_errors"
+    )
+    index_status["last_run"] = datetime.now(timezone.utc).isoformat()
+    return index_status
+
 @app.post("/index")
 def index(payload: dict):
     if backend is None:
@@ -68,14 +84,7 @@ def index(payload: dict):
             )
         index_status["stored"] += len(docs)
         index_status["pending"] -= len(docs)
-        index_status["state"] = (
-            "completed_with_errors" if index_status["failed"] else "indexing"
-        )
-        if index_status["pending"] == 0:
-            index_status["state"] = (
-                "completed_with_errors" if index_status["failed"] else "completed"
-            )
-            index_status["last_run"] = datetime.now(timezone.utc).isoformat()
+        index_status["state"] = "indexing"
         return {
             "status": "stored", "run_id": run_id, "received": len(docs),
             "stored": len(docs), "failed": 0,
