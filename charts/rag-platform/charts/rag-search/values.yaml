@@ -18,9 +18,11 @@ rag:
   embeddingModel: BAAI/bge-small-en-v1.5
   topK: 5
 
-reranker:
-  enabled: true
-  model: BAAI/bge-reranker-base
+chunker:
+  url: http://rag-chunker:8000
+
+distiller:
+  url: http://rag-distiller:8000
 
 chroma:
   host: rag-vectordb-chroma
