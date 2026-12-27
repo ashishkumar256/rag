@@ -25,6 +25,8 @@ spec:
             - name: http
               containerPort: 8000
           env:
+            - name: REDIS_URL
+              value: {{ .Values.global.redisUrl | default "redis://rag-valkey:6379/0" | quote }}
             - name: RERANKER_MODEL
               value: {{ .Values.reranker.model | default "BAAI/bge-reranker-base" | quote }}
           startupProbe:
