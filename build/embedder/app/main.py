@@ -10,7 +10,7 @@ backend=None
 @asynccontextmanager
 async def lifespan(app):
     global backend
-    backend=create_backend("ingestion")
+    backend=create_backend("embedder")
     yield
 app=FastAPI(title="RAG Embedder",version="1.0.0",lifespan=lifespan)
 @app.get("/health/live")
