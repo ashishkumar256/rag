@@ -8,4 +8,4 @@ Ask a question:
     -H 'Content-Type: application/json' \
     -d '{"question":"How do I troubleshoot an EKS issue?","top_k":5}'
 
-This chart does not install the vector database or rag-ingestion.
+The umbrella chart deploys the selected vector database and the separate chunker, embedder, and distiller services.
