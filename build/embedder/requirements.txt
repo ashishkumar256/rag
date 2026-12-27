@@ -13,3 +13,4 @@ qdrant-client
 fastembed-haystack
 chromadb==0.5.23
 rank_bm25==0.2.2
+redis>=5.2,<7
