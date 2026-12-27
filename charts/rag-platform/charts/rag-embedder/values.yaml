@@ -1,6 +1,12 @@
-global:
-  ragFramework: langchain-core
-  vectorStore: chroma
+fullnameOverride: rag-embedder
+replicaCount: 1
+image:
+  repository: ashishkumar256/rag-embedder
+  tag: "1"
+  pullPolicy: IfNotPresent
+service:
+  type: ClusterIP
+  port: 8000
 rag:
   embeddingDim: 384
   collection: eks_runbooks
