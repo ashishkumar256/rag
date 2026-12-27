@@ -37,7 +37,6 @@ class RAGBackend:
         self.vectorstore = self._create_vectorstore()
         self.bm25: BM25Okapi | None = None
         self.documents: list[Document] = []
-        self.reranker = None
 
     def _create_vectorstore(self):
         if self.config["vector_store"] == "chroma":
