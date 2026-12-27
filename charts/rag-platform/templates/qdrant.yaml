@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: rag-vectordb-qdrant
+  name: rag-vectordb
   labels:
     app.kubernetes.io/instance: {{ .Release.Name }}
     app.kubernetes.io/component: qdrant
@@ -28,9 +28,9 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: rag-vectordb-qdrant
+  name: rag-vectordb
 spec:
-  serviceName: rag-vectordb-qdrant
+  serviceName: rag-vectordb
   replicas: 1
   selector:
     matchLabels:
