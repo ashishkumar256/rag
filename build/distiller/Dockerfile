@@ -9,6 +9,7 @@ ENV PATH="/opt/venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libstdc++6 && useradd --uid 10001 --create-home appuser && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 common/ ./common/
 COPY --chown=10001:10001 distiller/app/ ./app/
 USER 10001
 EXPOSE 8000
