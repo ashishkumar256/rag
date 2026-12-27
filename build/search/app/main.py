@@ -89,7 +89,7 @@ async def periodic_corpus_sync():
         try:
             await asyncio.to_thread(sync_corpus_from_chunker)
         except Exception as exc:
-            print(f"Ingestion corpus sync failed: {exc}", flush=True)
+            print(f"Chunker corpus sync failed: {exc}", flush=True)
         await asyncio.sleep(60)
 
 @asynccontextmanager
@@ -100,7 +100,7 @@ async def lifespan(_: FastAPI):
     corpus_task = None
     if get_vector_store() != "qdrant":
         try:
-            await asyncio.to_thread(sync_corpus_from_ingestion)
+            await asyncio.to_thread(sync_corpus_from_chunker)
         except Exception as exc:
             print(f"Initial corpus sync deferred: {exc}", flush=True)
         corpus_task = asyncio.create_task(periodic_corpus_sync())
