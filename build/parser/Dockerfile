@@ -38,6 +38,7 @@ RUN set -eux; \
     find /usr/local/lib/python3.11/site-packages -type d -name "tests" -prune -exec rm -rf '{}' +; \
     find /usr/local/lib/python3.11/site-packages -type d -name "test" -prune -exec rm -rf '{}' +
 
+COPY --chown=10001:10001 common/ ./common/
 COPY --chown=10001:10001 parser/app/ ./app/
 
 # The parsed-data PVC is mounted here. Create the mount point in the image
