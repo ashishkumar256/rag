@@ -12,7 +12,7 @@ from common.backend_factory import create_backend
 from common.config import get_vector_store
 from common.qdrant_hybrid import bm25_index_ready
 from common.schemas import AskRequest, AskResponse, Source
-from common.checkpoints import checkpoint, checkpoint_status
+from common.checkpoints import checkpoint, checkpoint_status, checkpoint_store_ready
 
 CHUNKER_API_URL = os.getenv("CHUNKER_API_URL", "http://rag-chunker:8000").rstrip("/")
 DISTILLER_API_URL = os.getenv("DISTILLER_API_URL", "http://rag-distiller:8000").rstrip("/")
@@ -59,6 +59,7 @@ def check_dependencies() -> dict[str, str]:
         "distiller": "available" if distiller_ok else "unavailable",
         "chunker_api": "available" if chunker_ok else "unavailable",
         "corpus": "not_required" if get_vector_store() == "qdrant" else ("loaded" if corpus_digest is not None else "not_loaded"),
+        "checkpoint_store": "available" if checkpoint_store_ready() else "unavailable",
     }
 
 
