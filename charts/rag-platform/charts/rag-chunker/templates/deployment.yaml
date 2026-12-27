@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rag-chunker.fullname" . }}
+  labels:
+    app.kubernetes.io/name: rag-chunker
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rag-chunker
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rag-chunker
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: chunker
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: PARSER_API_URL
+              value: {{ .Values.parser.url | default "http://rag-parser:8000" | quote }}
+            - name: EMBEDDER_API_URL
+              value: {{ .Values.embedder.url | default "http://rag-embedder:8000" | quote }}
+            - name: PARSER_SYNC_INTERVAL
+              value: {{ .Values.parser.syncInterval | default 60 | quote }}
+            - name: CHUNK_BATCH_SIZE
+              value: {{ .Values.batchSize | default 100 | quote }}
+            - name: CHUNK_SIZE
+              value: {{ .Values.rag.chunkSize | default 900 | quote }}
+            - name: CHUNK_OVERLAP
+              value: {{ .Values.rag.chunkOverlap | default 150 | quote }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
