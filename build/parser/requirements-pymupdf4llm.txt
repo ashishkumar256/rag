@@ -1,2 +1,3 @@
 -r requirements.txt
 pymupdf4llm[layout]==1.28.2
+redis>=5.2,<7
