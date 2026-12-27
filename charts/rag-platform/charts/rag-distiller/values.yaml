@@ -5,7 +5,8 @@ image:
   tag: "1"
   pullPolicy: IfNotPresent
 service:
-  type: ClusterIP
+  type: NodePort
   port: 8000
+  nodePort: 30804
 reranker:
   model: BAAI/bge-reranker-base

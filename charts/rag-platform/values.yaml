@@ -7,6 +7,10 @@ rag-parser:
   image:
     repository: ashishkumar256/rag-parser
     tag: "4"
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30800
   storage:
     accessMode: ReadWriteOnce
     size: 5Gi
@@ -21,6 +25,10 @@ rag-chunker:
   image:
     repository: ashishkumar256/rag-chunker
     tag: "1"
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30801
   parser:
     url: http://rag-parser:8000
     syncInterval: 60
@@ -36,6 +44,10 @@ rag-embedder:
   image:
     repository: ashishkumar256/rag-embedder
     tag: "1"
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30803
   rag:
     embeddingDim: 384
     collection: eks_runbooks
@@ -51,6 +63,10 @@ rag-search:
   image:
     repository: ashishkumar256/rag-search
     tag: "10"
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30802
   rag:
     embeddingDim: 384
     collection: eks_runbooks
@@ -70,6 +86,10 @@ rag-distiller:
   image:
     repository: ashishkumar256/rag-distiller
     tag: "1"
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30804
   reranker:
     model: BAAI/bge-reranker-base
 
@@ -79,7 +99,9 @@ chroma:
     tag: "0.5.23"
     pullPolicy: IfNotPresent
   service:
+    type: NodePort
     port: 8000
+    nodePort: 30632
   persistence:
     size: 10Gi
     storageClassName: ""

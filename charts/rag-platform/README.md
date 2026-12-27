@@ -38,11 +38,15 @@ helm upgrade --install rag ./charts/rag-platform \
 
 ## NodePorts
 
-| Service | Port |
+| Service | NodePort |
 |---|---:|
 | Parser | 30800 |
-| Search | 30802 |
-| Qdrant HTTP | 30633 |
-| Qdrant gRPC | 30634 |
+| Chunker | 30801 |
+| Search API | 30802 |
+| Embedder | 30803 |
+| Distiller | 30804 |
+| Chroma HTTP (when selected) | 30632 |
+| Qdrant HTTP (when selected) | 30633 |
+| Qdrant gRPC (when selected) | 30634 |
 
-Chunker, embedder, and distiller are ClusterIP-only internal services by default. No CPU/memory resource requests or limits are configured by the application charts.
+All six workloads expose their HTTP services through NodePort. Only the selected vector database is deployed. Internal service DNS names and ports remain available for in-cluster communication. No CPU/memory resource requests or limits are configured by the application charts.
