@@ -1,0 +1,34 @@
+name: Validate RAG platform
+
+on:
+  push:
+    branches: ["dev", "refactor/split-rag-workloads"]
+  pull_request:
+    branches: ["dev"]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile application modules
+        run: python -m compileall -q build
+
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+      - name: Resolve local chart dependencies
+        run: helm dependency build ./charts/rag-platform
+      - name: Lint umbrella chart
+        run: helm lint ./charts/rag-platform
+      - name: Render default chart
+        run: helm template rag ./charts/rag-platform --namespace ai
+      - name: Render Haystack and Qdrant chart
+        run: helm template rag ./charts/rag-platform --namespace ai --set global.vectorStore=qdrant --set global.ragFramework=haystack
