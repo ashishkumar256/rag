@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: rag-valkey-config
+  name: rag-cache-config
 data:
   valkey.conf: |
     bind 0.0.0.0
@@ -17,11 +17,11 @@ data:
 apiVersion: v1
 kind: Service
 metadata:
-  name: rag-valkey
+  name: rag-cache
 spec:
   clusterIP: None
   selector:
-    app.kubernetes.io/name: rag-valkey
+    app.kubernetes.io/name: rag-cache
   ports:
     - name: redis
       port: 6379
@@ -30,17 +30,17 @@ spec:
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: rag-valkey
+  name: rag-cache
 spec:
-  serviceName: rag-valkey
+  serviceName: rag-cache
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: rag-valkey
+      app.kubernetes.io/name: rag-cache
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: rag-valkey
+        app.kubernetes.io/name: rag-cache
     spec:
       containers:
         - name: valkey
@@ -68,7 +68,7 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: rag-valkey-config
+            name: rag-cache-config
   volumeClaimTemplates:
     - metadata:
         name: data
