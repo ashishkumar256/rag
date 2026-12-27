@@ -58,9 +58,6 @@ def sync():
                     batch=batch_chunks[chunk_offset:chunk_offset+BATCH_SIZE]
                     batch_key=hashlib.sha256("|".join(str(x["metadata"]["chunk_id"]) for x in batch).encode()).hexdigest()
                     status["received"]+=len(batch)
-                    if checkpoint_done("chunker", run_id, batch_key):
-                        status["stored"]+=len(batch)
-                        continue
                     status["pending"]+=len(batch)
                     checkpoint("chunker", run_id, batch_key, "in_progress", chunks=len(batch))
                     try:
