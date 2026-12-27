@@ -18,33 +18,103 @@ def post(path,payload):
     req=urllib.request.Request(EMBEDDER_URL+path,data=json.dumps(payload).encode(),headers={"Content-Type":"application/json"},method="POST")
     with urllib.request.urlopen(req,timeout=300) as r: return json.loads(r.read())
 def sync():
-    global chunks,files,digest
-    manifest=get("/documents"); docs=[]; newfiles=[]
-    for item in manifest.get("documents",[]):
-        newfiles.append(item.get("filename") or item["source_path"])
-        offset=0; total=int(item.get("pages",0))
-        while offset<total:
-            query=urllib.parse.urlencode({"offset":offset,"limit":min(BATCH_SIZE,500)})
-            did=urllib.parse.quote(item["id"],safe="")
-            page_data=get(f"/documents/{did}/pages?{query}").get("pages",[])
-            if not page_data: raise RuntimeError(f"Parser returned no pages for {item.get('filename')} at {offset}")
-            docs.extend(Document(page_content=p["page_content"],metadata=p.get("metadata",{})) for p in page_data)
-            offset+=len(page_data)
-    new_digest=hashlib.sha256(json.dumps({"parser":manifest.get("parser"),"files":[(x.get("source_path"),x.get("sha256")) for x in manifest.get("documents",[])]},sort_keys=True).encode()).hexdigest()
-    if new_digest==digest: return
-    splitter=RecursiveCharacterTextSplitter(chunk_size=CHUNK_SIZE,chunk_overlap=CHUNK_OVERLAP,separators=["\n## ","\n### ","\n",". "," ",""])
-    split=splitter.split_documents(docs); per_file={}; output=[]
-    for i,doc in enumerate(split):
-        source=doc.metadata.get("source_file","unknown.pdf"); page=int(doc.metadata.get("page",0))
-        ci=per_file.get(source,0); per_file[source]=ci+1
-        cid=hashlib.sha256(doc.page_content.encode()).hexdigest()[:16]
-        doc.metadata.update({"chunk_index":ci,"corpus_index":i,"chunk_id":f"{source}:{page}:{ci}:{cid}"})
-        output.append({"page_content":doc.page_content,"metadata":doc.metadata})
+    global chunks, files, digest
+    manifest = get("/documents")
+    documents = manifest.get("documents", [])
+    new_files = sorted({
+        item.get("filename") or item["source_path"]
+        for item in documents
+    })
+    new_digest = hashlib.sha256(json.dumps({
+        "parser": manifest.get("parser"),
+        "files": [
+            (item.get("source_path"), item.get("sha256"))
+            for item in documents
+        ],
+    }, sort_keys=True).encode()).hexdigest()
+    if new_digest == digest:
+        return
+
     status.update({"state": "indexing", "error": None})
-    for offset in range(0, len(output), BATCH_SIZE):
-        post("/index", {"chunks": output[offset:offset + BATCH_SIZE], "parser_digest": new_digest})
-    chunks=output; files=sorted(set(newfiles)); digest=new_digest
-    status.update({"state":"ready","chunks":len(chunks),"files":len(files),"last_run":datetime.now(timezone.utc).isoformat(),"error":None})
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=CHUNK_SIZE,
+        chunk_overlap=CHUNK_OVERLAP,
+        separators=["\\n## ", "\\n### ", "\\n", ". ", " ", ""],
+    )
+    per_file = {}
+    output = []
+    corpus_index = 0
+
+    # Fetch and split page batches incrementally. This avoids holding the full
+    # parsed PDF corpus in memory before embedding starts.
+    for item in documents:
+        offset = 0
+        total_pages = int(item.get("pages", 0))
+        while offset < total_pages:
+            query = urllib.parse.urlencode({
+                "offset": offset,
+                "limit": min(BATCH_SIZE, 500),
+            })
+            document_id = urllib.parse.quote(item["id"], safe="")
+            page_data = get(
+                f"/documents/{document_id}/pages?{query}"
+            ).get("pages", [])
+            if not page_data:
+                raise RuntimeError(
+                    f"Parser returned no pages for {item.get('filename')} at {offset}"
+                )
+
+            page_docs = [
+                Document(
+                    page_content=page["page_content"],
+                    metadata=page.get("metadata", {}),
+                )
+                for page in page_data
+            ]
+            split_batch = splitter.split_documents(page_docs)
+            batch_chunks = []
+            for doc in split_batch:
+                source = doc.metadata.get("source_file", "unknown.pdf")
+                page = int(doc.metadata.get("page", 0))
+                chunk_index = per_file.get(source, 0)
+                per_file[source] = chunk_index + 1
+                digest_suffix = hashlib.sha256(
+                    doc.page_content.encode()
+                ).hexdigest()[:16]
+                doc.metadata.update({
+                    "chunk_index": chunk_index,
+                    "corpus_index": corpus_index,
+                    "chunk_id": (
+                        f"{source}:{page}:{chunk_index}:{digest_suffix}"
+                    ),
+                })
+                record = {
+                    "page_content": doc.page_content,
+                    "metadata": doc.metadata,
+                }
+                output.append(record)
+                batch_chunks.append(record)
+                corpus_index += 1
+
+            # Keep embedding/indexing independently batched, even when one
+            # parser page batch expands into many text chunks.
+            for chunk_offset in range(0, len(batch_chunks), BATCH_SIZE):
+                post("/index", {
+                    "chunks": batch_chunks[chunk_offset:chunk_offset + BATCH_SIZE],
+                    "parser_digest": new_digest,
+                })
+            offset += len(page_data)
+
+    chunks = output
+    files = new_files
+    digest = new_digest
+    status.update({
+        "state": "ready",
+        "chunks": len(chunks),
+        "files": len(files),
+        "last_run": datetime.now(timezone.utc).isoformat(),
+        "error": None,
+    })
 async def worker():
     await asyncio.sleep(5)
     while True:
