@@ -69,8 +69,9 @@ def sync():
                             status["failed"]+=len(batch); status["pending"]-=len(batch)
                         raise RuntimeError(f"Embedder batch failed: {exc}") from exc
                 offset+=len(page_data)
+        completion=post("/index/complete", {"run_id":run_id})
         chunks=output; files=new_files; digest=new_digest
-        status.update({"state":"completed" if status["failed"]==0 and status["stored"]==status["chunks"]+len(output) else "completed","chunks":len(chunks),"files":len(files),"last_run":datetime.now(timezone.utc).isoformat(),"error":None})
+        status.update({"chunks":len(chunks),"files":len(files),"last_run":datetime.now(timezone.utc).isoformat(),"error":None})
         # The authoritative success condition is exact stored-vs-received equality.
         status["state"]="completed" if status["failed"]==0 and status["stored"]==status["received"] else "completed_with_errors"
         return status
