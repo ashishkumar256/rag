@@ -1,32 +1,96 @@
 import os
+import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+
 from fastapi import FastAPI, HTTPException
 from langchain_core.documents import Document
+
 from common.backend_factory import create_backend
 from common.config import get_vector_store
 from common.qdrant_hybrid import ensure_bm25_index
 
-backend=None
+backend = None
+index_status = {
+    "state": "idle", "run_id": None, "received": 0, "stored": 0,
+    "failed": 0, "pending": 0, "last_run": None, "errors": [],
+}
+
 @asynccontextmanager
 async def lifespan(app):
     global backend
-    backend=create_backend("embedder")
+    backend = create_backend("embedder")
     yield
-app=FastAPI(title="RAG Embedder",version="1.0.0",lifespan=lifespan)
+
+app = FastAPI(title="RAG Embedder", version="1.1.0", lifespan=lifespan)
+
 @app.get("/health/live")
-def live(): return {"status":"ok","service":"embedder"}
+def live():
+    return {"status": "ok", "service": "embedder"}
+
 @app.get("/health/ready")
 def ready():
-    if backend is None: raise HTTPException(503,detail="Embedding backend is not initialized")
-    return {"status":"ready","service":"embedder"}
+    if backend is None:
+        raise HTTPException(503, detail="Embedding backend is not initialized")
+    return {"status": "ready", "service": "embedder"}
+
+@app.get("/index/status")
+def get_index_status():
+    return index_status
+
 @app.post("/index")
-def index(payload:dict):
-    if backend is None: raise HTTPException(503,detail="Embedding backend is not ready")
-    items=payload.get("chunks",[])
+def index(payload: dict):
+    if backend is None:
+        raise HTTPException(503, detail="Embedding backend is not ready")
+    items = payload.get("chunks", [])
+    run_id = payload.get("run_id") or str(uuid.uuid4())
+    if index_status["run_id"] != run_id:
+        index_status.update({
+            "state": "indexing", "run_id": run_id, "received": 0,
+            "stored": 0, "failed": 0, "pending": 0, "errors": [],
+            "last_run": None,
+        })
+    index_status["received"] += len(items)
+    index_status["pending"] += len(items)
     try:
-        docs=[Document(page_content=x["page_content"],metadata=x.get("metadata",{})) for x in items]
-        if docs: backend.index_documents(docs,recreate=False)
-        if get_vector_store()=="qdrant":
-            ensure_bm25_index(os.getenv("QDRANT_URL","http://rag-vectordb-qdrant:6333"),os.getenv("QDRANT_COLLECTION","eks_runbooks"))
-        return {"status":"indexed","chunks":len(docs),"parser_digest":payload.get("parser_digest")}
-    except Exception as e: raise HTTPException(500,detail=str(e))
+        docs = [
+            Document(page_content=item["page_content"], metadata=item.get("metadata", {}))
+            for item in items
+        ]
+        if docs:
+            # A successful return means the selected vector-store backend
+            # acknowledged the indexing/upsert operation.
+            backend.index_documents(docs, recreate=False)
+        if get_vector_store() == "qdrant":
+            ensure_bm25_index(
+                os.getenv("QDRANT_URL", "http://rag-vectordb-qdrant:6333"),
+                os.getenv("QDRANT_COLLECTION", "eks_runbooks"),
+            )
+        index_status["stored"] += len(docs)
+        index_status["pending"] -= len(docs)
+        index_status["state"] = (
+            "completed_with_errors" if index_status["failed"] else "indexing"
+        )
+        if index_status["pending"] == 0:
+            index_status["state"] = (
+                "completed_with_errors" if index_status["failed"] else "completed"
+            )
+            index_status["last_run"] = datetime.now(timezone.utc).isoformat()
+        return {
+            "status": "stored", "run_id": run_id, "received": len(docs),
+            "stored": len(docs), "failed": 0,
+        }
+    except Exception as exc:
+        failed = len(items)
+        index_status["failed"] += failed
+        index_status["pending"] -= failed
+        index_status["state"] = "completed_with_errors"
+        index_status["errors"].append({
+            "stage": "embedding_or_vector_store_upsert",
+            "count": failed, "error": str(exc),
+        })
+        index_status["last_run"] = datetime.now(timezone.utc).isoformat()
+        raise HTTPException(500, detail={
+            "message": "Embedding or vector-store write failed",
+            "run_id": run_id, "failed": failed, "index_status": index_status,
+        })
