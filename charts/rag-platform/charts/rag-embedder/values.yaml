@@ -16,4 +16,4 @@ chroma:
   host: rag-vectordb-chroma
   port: 8000
 qdrant:
-  url: http://rag-vectordb-qdrant:6333
+  url: http://rag-vectordb:6333
