@@ -2,7 +2,7 @@ fullnameOverride: rag-chunker
 replicaCount: 1
 image:
   repository: ashishkumar256/rag-chunker
-  tag: "2"
+  tag: "3"
   pullPolicy: IfNotPresent
 service:
   type: NodePort
