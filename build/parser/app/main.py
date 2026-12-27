@@ -9,6 +9,8 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Query
 
+from common.checkpoints import checkpoint, checkpoint_status
+
 PDF_PARSER = os.getenv("PDF_PARSER", os.getenv("BUILT_PDF_PARSER", "pymupdf")).strip().lower()
 SUPPORTED_PARSERS = {"pymupdf", "pymupdf4llm", "docling"}
 if PDF_PARSER not in SUPPORTED_PARSERS:
@@ -185,13 +187,17 @@ def parse_runbooks(force: bool = False) -> dict[str, Any]:
             total_pages += int(previous.get("pages", 0))
             continue
 
+        parser_run_id = hashlib.sha256(f"{PDF_PARSER}:{source}:{checksum}".encode()).hexdigest()
+        checkpoint("parser", parser_run_id, source, "in_progress", checksum=checksum)
         try:
             result = parse_pdf_to_jsonl(source, checksum)
+            checkpoint("parser", parser_run_id, source, "completed", checksum=checksum, pages=result["pages"])
             parsed_files[source] = result
             total_pages += result["pages"]
             changed_files += 1
             print(f"Parsed {source}: {result['pages']} text pages", flush=True)
         except Exception as exc:
+            checkpoint("parser", parser_run_id, source, "failed", checksum=checksum, error=str(exc))
             errors[source] = str(exc)
             # Keep the last successfully parsed copy available until a new parse succeeds.
             if previous and output.is_file():
@@ -283,6 +289,7 @@ def health_status():
         "pages": sum(item.get("pages", 0) for item in manifest.get("files", {}).values()),
         "parse_errors": manifest.get("errors", {}),
         "last_parse": last_parse,
+        "checkpoint": checkpoint_status("parser"),
     }
 
 
