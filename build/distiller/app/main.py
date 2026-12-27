@@ -11,7 +11,7 @@ async def load():
     while model is None:
         try:
             candidate=await asyncio.to_thread(TextCrossEncoder,model_name=MODEL)
-            scores=list(await asyncio.to_thread(candidate.rerank,"initialization check",["reranker initialization check"]))
+            scores=await asyncio.to_thread(lambda: list(candidate.rerank("initialization check",["reranker initialization check"])))
             if len(scores)!=1: raise RuntimeError("Reranker smoke test failed")
             model=candidate; state.update({"status":"ready","error":None})
         except Exception as e:
