@@ -10,7 +10,7 @@ from langchain_core.documents import Document
 from common.backend_factory import create_backend
 from common.config import get_vector_store
 from common.qdrant_hybrid import ensure_bm25_index
-from common.checkpoints import checkpoint, checkpoint_done, checkpoint_status
+from common.checkpoints import checkpoint, checkpoint_done, checkpoint_status, checkpoint_store_ready
 
 backend = None
 index_status = {
@@ -34,6 +34,8 @@ def live():
 def ready():
     if backend is None:
         raise HTTPException(503, detail="Embedding backend is not initialized")
+    if not checkpoint_store_ready():
+        raise HTTPException(503, detail="Valkey checkpoint store is unavailable")
     return {"status": "ready", "service": "embedder"}
 
 @app.get("/index/status")
