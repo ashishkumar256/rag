@@ -2,18 +2,26 @@ apiVersion: v2
 name: rag-platform
 description: Umbrella chart for the RAG platform services and vector database
 type: application
-version: 0.1.0
-appVersion: "3.0.0"
+version: 0.2.0
+appVersion: "4.0.0"
 dependencies:
   - name: rag-parser
     version: 0.1.0
     repository: file://charts/rag-parser
     condition: rag-parser.enabled
-  - name: rag-ingestion
+  - name: rag-chunker
     version: 0.1.0
-    repository: file://charts/rag-ingestion
-    condition: rag-ingestion.enabled
+    repository: file://charts/rag-chunker
+    condition: rag-chunker.enabled
+  - name: rag-embedder
+    version: 0.1.0
+    repository: file://charts/rag-embedder
+    condition: rag-embedder.enabled
   - name: rag-search
     version: 0.1.0
     repository: file://charts/rag-search
     condition: rag-search.enabled
+  - name: rag-distiller
+    version: 0.1.0
+    repository: file://charts/rag-distiller
+    condition: rag-distiller.enabled
