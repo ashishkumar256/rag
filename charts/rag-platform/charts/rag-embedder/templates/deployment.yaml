@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rag-embedder.fullname" . }}
+  labels:
+    app.kubernetes.io/name: rag-embedder
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rag-embedder
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rag-embedder
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: embedder
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: RAG_FRAMEWORK
+              value: {{ .Values.global.ragFramework | default "langchain-core" | quote }}
+            - name: VECTOR_STORE
+              value: {{ .Values.global.vectorStore | default "chroma" | quote }}
+            - name: QDRANT_URL
+              value: {{ .Values.qdrant.url | default "http://rag-vectordb-qdrant:6333" | quote }}
+            - name: QDRANT_COLLECTION
+              value: {{ .Values.rag.collection | default "eks_runbooks" | quote }}
+            - name: EMBEDDING_DIM
+              value: {{ .Values.rag.embeddingDim | default 384 | quote }}
+            - name: CHROMA_HOST
+              value: {{ .Values.chroma.host | default "rag-vectordb-chroma" | quote }}
+            - name: CHROMA_PORT
+              value: {{ .Values.chroma.port | default 8000 | quote }}
+            - name: CHROMA_COLLECTION
+              value: {{ .Values.rag.collection | default "eks_runbooks" | quote }}
+            - name: EMBED_MODEL
+              value: {{ .Values.rag.embeddingModel | default "BAAI/bge-small-en-v1.5" | quote }}
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
