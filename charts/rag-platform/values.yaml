@@ -1,12 +1,20 @@
 global:
   vectorStore: chroma
   ragFramework: langchain-core
+  redisUrl: redis://rag-valkey:6379/0
+
+valkey:
+  enabled: true
+  image: valkey/valkey:8.1-alpine
+  persistence:
+    size: 2Gi
+    storageClassName: ""
 
 rag-parser:
   enabled: true
   image:
     repository: ashishkumar256/rag-parser
-    tag: "4"
+    tag: "5"
   service:
     type: NodePort
     port: 8000
@@ -24,7 +32,7 @@ rag-chunker:
   enabled: true
   image:
     repository: ashishkumar256/rag-chunker
-    tag: "3"
+    tag: "4"
   service:
     type: NodePort
     port: 8000
@@ -43,7 +51,7 @@ rag-embedder:
   enabled: true
   image:
     repository: ashishkumar256/rag-embedder
-    tag: "2"
+    tag: "3"
   service:
     type: NodePort
     port: 8000
@@ -62,7 +70,7 @@ rag-search:
   enabled: true
   image:
     repository: ashishkumar256/rag-search
-    tag: "10"
+    tag: "11"
   service:
     type: NodePort
     port: 8000
@@ -85,7 +93,7 @@ rag-distiller:
   enabled: true
   image:
     repository: ashishkumar256/rag-distiller
-    tag: "1"
+    tag: "2"
   service:
     type: NodePort
     port: 8000
