@@ -10,7 +10,7 @@ image:
 service:
   type: NodePort
   port: 8000
-  nodePort: 30800
+  nodePort: 30801
 
 runbooks:
   repository: https://github.com/ashishkumar256/rag.git
