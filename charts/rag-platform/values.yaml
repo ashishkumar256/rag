@@ -1,7 +1,7 @@
 global:
   vectorStore: chroma
   ragFramework: langchain-core
-  redisUrl: redis://rag-valkey:6379/0
+  redisUrl: redis://rag-cache:6379/0
 
 valkey:
   enabled: true
@@ -64,7 +64,7 @@ rag-embedder:
     host: rag-vectordb-chroma
     port: 8000
   qdrant:
-    url: http://rag-vectordb-qdrant:6333
+    url: http://rag-vectordb:6333
 
 rag-search:
   enabled: true
