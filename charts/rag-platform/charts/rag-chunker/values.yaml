@@ -1,0 +1,9 @@
+parser:
+  url: http://rag-parser:8000
+  syncInterval: 60
+embedder:
+  url: http://rag-embedder:8000
+batchSize: 100
+rag:
+  chunkSize: 900
+  chunkOverlap: 150
