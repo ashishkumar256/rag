@@ -1,0 +1,2 @@
+reranker:
+  model: BAAI/bge-reranker-base
