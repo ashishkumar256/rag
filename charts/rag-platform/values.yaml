@@ -1,7 +1,6 @@
 global:
   vectorStore: chroma
   ragFramework: langchain-core
-  redisUrl: redis://rag-cache:6379/0
 
 valkey:
   enabled: true
@@ -46,10 +45,7 @@ rag-chunker:
     port: 8000
     nodePort: 30802
   parser:
-    url: http://rag-parser:8000
     syncInterval: 60
-  embedder:
-    url: http://rag-embedder:8000
   batchSize: 100
   rag:
     chunkSize: 900
@@ -74,11 +70,6 @@ rag-embedder:
     embeddingDim: 384
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
-  chroma:
-    host: rag-vectordb-chroma
-    port: 8000
-  qdrant:
-    url: http://rag-vectordb:6333
 
 rag-retrieval:
   enabled: true
@@ -102,10 +93,6 @@ rag-retrieval:
     collection: eks_runbooks
     embeddingModel: BAAI/bge-small-en-v1.5
     topK: 5
-  chunker:
-    url: http://rag-chunker:8000
-  distiller:
-    url: http://rag-distiller:8000
   groq:
     model: openai/gpt-oss-120b
   credentials:
