@@ -1,5 +1,4 @@
 fullnameOverride: rag-embedder
-containerName: fastembed
 initContainers:
   chroma:
     name: wait-for-chroma
