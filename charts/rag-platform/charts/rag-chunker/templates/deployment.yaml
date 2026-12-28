@@ -28,9 +28,9 @@ spec:
             - name: REDIS_URL
               value: {{ .Values.global.redisUrl | default "redis://rag-cache:6379/0" | quote }}
             - name: PARSER_API_URL
-              value: {{ .Values.parser.url | default "http://rag-parser:8000" | quote }}
+              value: {{ .Values.parser.url | quote }}
             - name: EMBEDDER_API_URL
-              value: {{ .Values.embedder.url | default "http://rag-embedder:8000" | quote }}
+              value: {{ .Values.embedder.url | quote }}
             - name: PARSER_SYNC_INTERVAL
               value: {{ .Values.parser.syncInterval | default 60 | quote }}
             - name: CHUNK_BATCH_SIZE
