@@ -4,19 +4,22 @@ The umbrella chart deploys six independent workloads: parser, chunker, embedder,
 
 ## Shared selectors
 
-Set the framework and vector store once:
+Set the framework, vector store, and embedding provider once:
 
 ```yaml
 global:
   vectorStore: qdrant # qdrant | chroma
   ragFramework: langchain-core # langchain-core | haystack
+  embeddingProvider: fastembed
 ```
+
+The `embeddingProvider` selector controls the Embedder container name. The embedding model remains a separate setting and must be compatible with the selected provider.
 
 ## Pipeline
 
 - `rag-parser`: git-sync sidecar named `sync` plus the selected parser container.
-- `rag-chunker`: selected framework container (`langchain` or `haystack`).
-- `rag-embedder`: `fastembed` container, responsible for embedding and indexing.
+- `rag-chunker`: selected framework container (`langchain-core` or `haystack`).
+- `rag-embedder`: container named from `global.embeddingProvider` (default: `fastembed`), responsible for embedding and indexing.
 - `rag-vectordb`: Qdrant or Chroma.
 - `rag-distiller`: `reranker` container; owns the cross-encoder model.
 - `retrieval` Deployment: `api` container; exposed by the Kubernetes Service `retrieval`; handles query embedding, retrieval, RRF, API orchestration and LLM calls.
@@ -33,6 +36,7 @@ helm upgrade --install rag ./charts/rag-platform \
   --namespace ai --create-namespace \
   --set global.vectorStore=qdrant \
   --set global.ragFramework=langchain-core \
+  --set global.embeddingProvider=fastembed \
   --set rag-retrieval.credentials.groqApiKey='YOUR_GROQ_API_KEY'
 ```
 
