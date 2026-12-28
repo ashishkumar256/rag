@@ -73,7 +73,7 @@ rag-embedder:
 rag-retrieval:
   enabled: true
   image:
-    repository: ashishkumar256/rag-search
+    repository: ashishkumar256/rag-retrieval
     tag: "11"
   fullnameOverride: retrieval
   service:
