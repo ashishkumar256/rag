@@ -27,8 +27,8 @@ jobs:
       - name: Resolve local chart dependencies
         run: helm dependency build ./charts/rag-platform
       - name: Lint umbrella chart
-        run: helm lint ./charts/rag-platform --set rag-search.credentials.groqApiKey=ci-placeholder
+        run: helm lint ./charts/rag-platform --set rag-retrieval.credentials.groqApiKey=ci-placeholder
       - name: Render default chart
-        run: helm template rag ./charts/rag-platform --namespace ai --set rag-search.credentials.groqApiKey=ci-placeholder
+        run: helm template rag ./charts/rag-platform --namespace ai --set rag-retrieval.credentials.groqApiKey=ci-placeholder
       - name: Render Haystack and Qdrant chart
-        run: helm template rag ./charts/rag-platform --namespace ai --set rag-search.credentials.groqApiKey=ci-placeholder --set global.vectorStore=qdrant --set global.ragFramework=haystack
+        run: helm template rag ./charts/rag-platform --namespace ai --set rag-retrieval.credentials.groqApiKey=ci-placeholder --set global.vectorStore=qdrant --set global.ragFramework=haystack
