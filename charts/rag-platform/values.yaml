@@ -6,6 +6,7 @@ global:
 
 valkey:
   enabled: true
+  containerPort: 6379
   containerName: valkey
   image: valkey/valkey:8.1-alpine
   persistence:
@@ -18,6 +19,7 @@ valkey:
 
 rag-parser:
   enabled: true
+  containerPort: 8000
   containerName: parser
   syncContainerName: sync
   image:
@@ -27,6 +29,8 @@ rag-parser:
     type: NodePort
     port: 8000
     nodePort: 30801
+  runbooks:
+    httpPort: 2020
   storage:
     accessMode: ReadWriteOnce
     size: 5Gi
@@ -38,6 +42,7 @@ rag-parser:
 
 rag-chunker:
   enabled: true
+  containerPort: 8000
   image:
     repository: ashishkumar256/rag-chunker
     tag: "4"
@@ -57,6 +62,7 @@ rag-chunker:
 
 rag-embedder:
   enabled: true
+  containerPort: 8000
   initContainers:
     chroma:
       name: wait-for-chroma
@@ -83,6 +89,7 @@ rag-embedder:
 
 rag-retrieval:
   enabled: true
+  containerPort: 8000
   containerName: api
   initContainers:
     chroma:
@@ -121,6 +128,7 @@ rag-retrieval:
 
 rag-distiller:
   enabled: true
+  containerPort: 8000
   containerName: reranker
   image:
     repository: ashishkumar256/rag-distiller
@@ -152,6 +160,9 @@ chroma:
 
 qdrant:
   containerName: qdrant
+  replicaCount: 1
+  containerHttpPort: 6333
+  containerGrpcPort: 6334
   image:
     repository: qdrant/qdrant
     tag: v1.20.1
@@ -163,5 +174,7 @@ qdrant:
     httpNodePort: 30633
     grpcNodePort: 30634
   persistence:
+    accessMode: ReadWriteOnce
+    mountPath: /qdrant/storage
     size: 10Gi
     storageClassName: ""
