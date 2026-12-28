@@ -27,7 +27,7 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ include "rag-search.fullname" $ }}
+                name: {{ $.Values.service.name | default "retrieval" }}
                 port:
                   number: {{ $.Values.service.port }}
           {{- end }}
