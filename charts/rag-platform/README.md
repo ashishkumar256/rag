@@ -1,6 +1,6 @@
 # rag-platform umbrella chart
 
-The umbrella chart deploys six independent workloads: parser, chunker, embedder, vector database, search API, and distiller. The old monolithic `rag-ingestion` workload has been removed.
+The umbrella chart deploys six independent workloads: parser, chunker, embedder, vector database, retrieval API, and distiller. The old monolithic `rag-ingestion` workload has been removed.
 
 ## Shared selectors
 
@@ -19,11 +19,11 @@ global:
 - `rag-embedder`: `fastembed` container, responsible for embedding and indexing.
 - `rag-vectordb`: Qdrant or Chroma.
 - `rag-distiller`: `reranker` container; owns the cross-encoder model.
-- `rag-search`: `api` container; retrieval, RRF, API orchestration and LLM calls.
+- `rag-search` Deployment: `api` container; exposed internally by the Kubernetes Service `retrieval`; handles query embedding, retrieval, RRF, API orchestration and LLM calls.
 
 Index flow: parser → chunker → embedder → vector database.
 
-Query flow: search → hybrid retrieval → RRF → distiller → LLM. Search readiness is gated on distiller readiness, so a missing reranker does not result in an RRF-only response.
+Query flow: retrieval → hybrid retrieval → RRF → distiller → LLM. Retrieval readiness is gated on distiller readiness, so a missing reranker does not result in an RRF-only response.
 
 ## Install
 
@@ -42,7 +42,7 @@ helm upgrade --install rag ./charts/rag-platform \
 |---|---:|
 | Parser | 30800 |
 | Chunker | 30801 |
-| Search API | 30802 |
+| Retrieval API | 30802 |
 | Embedder | 30803 |
 | Distiller | 30804 |
 | Chroma HTTP (when selected) | 30632 |
