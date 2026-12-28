@@ -9,6 +9,8 @@ image:
   tag: "4"
   pullPolicy: IfNotPresent
 
+global:
+  redisUrl: redis://rag-cache:6379/0
 service:
   type: NodePort
   port: 8000
