@@ -1,3 +1,3 @@
 {{- define "rag-distiller.fullname" -}}
-{{- .Values.fullnameOverride | default "rag-distiller" -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
