@@ -32,14 +32,14 @@ kind: Service
 metadata:
   name: rag-cache
 spec:
-  type: {{ .Values.valkey.service.type | default "NodePort" }}
+  type: {{ .Values.valkey.service.type }}
   selector:
     app.kubernetes.io/name: rag-cache
   ports:
     - name: redis
-      port: {{ .Values.valkey.service.port | default 6379 }}
+      port: {{ .Values.valkey.service.port }}
       targetPort: redis
-      {{- if and (eq (.Values.valkey.service.type | default "NodePort") "NodePort") .Values.valkey.service.nodePort }}
+      {{- if and (eq .Values.valkey.service.type "NodePort") .Values.valkey.service.nodePort }}
       nodePort: {{ .Values.valkey.service.nodePort }}
       {{- end }}
 ---
