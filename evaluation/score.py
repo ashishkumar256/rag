@@ -116,7 +116,7 @@ def collect_if_missing(args: argparse.Namespace) -> None:
         subprocess.run(command, check=True)
     except subprocess.CalledProcessError as exc:
         raise SystemExit(
-            "RAG response collection failed. Check rag-search availability and retry."
+            "RAG response collection failed. Check retrieval service availability and retry."
         ) from exc
 
 
