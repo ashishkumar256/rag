@@ -13,6 +13,10 @@ image:
   tag: "11"
   pullPolicy: IfNotPresent
 
+global:
+  redisUrl: redis://rag-cache:6379/0
+  ragFramework: langchain-core
+  vectorStore: chroma
 service:
   name: retrieval
   type: NodePort
@@ -31,6 +35,13 @@ groq:
 credentials:
   groqApiKey: ""
 
+qdrant:
+  url: http://rag-vectordb:6333
+  host: rag-vectordb
+  port: 6333
+chroma:
+  host: rag-vectordb-chroma
+  port: 8000
 chunker:
   url: "http://rag-chunker:8000"
 
