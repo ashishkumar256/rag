@@ -8,6 +8,8 @@ service:
   type: NodePort
   port: 8000
   nodePort: 30802
+global:
+  redisUrl: redis://rag-cache:6379/0
 parser:
   url: "http://rag-parser:8000"
   syncInterval: 60
