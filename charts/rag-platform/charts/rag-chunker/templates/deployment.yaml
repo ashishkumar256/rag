@@ -23,7 +23,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 8000
+              containerPort: {{ .Values.containerPort }}
           env:
             - name: REDIS_URL
               value: {{ .Values.global.redisUrl | quote }}
