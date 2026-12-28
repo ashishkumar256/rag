@@ -70,12 +70,14 @@ rag-embedder:
   qdrant:
     url: http://rag-vectordb:6333
 
-rag-search:
+rag-retrieval:
   enabled: true
   image:
     repository: ashishkumar256/rag-search
     tag: "11"
+  fullnameOverride: retrieval
   service:
+    name: retrieval
     type: NodePort
     port: 8000
     nodePort: 30800
