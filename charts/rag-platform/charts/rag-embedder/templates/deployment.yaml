@@ -19,16 +19,16 @@ spec:
     spec:
       initContainers:
         {{- if eq (.Values.global.vectorStore | default "chroma") "chroma" }}
-        - name: wait-for-chroma
+        - name: {{ .Values.initContainers.chroma.name }}
           image: busybox:1.36
           command: ["sh", "-c", 'until nc -z {{ .Values.chroma.host | default "rag-vectordb-chroma" }} {{ .Values.chroma.port | default 8000 }}; do echo waiting for chroma; sleep 3; done']
         {{- else }}
-        - name: wait-for-qdrant
+        - name: {{ .Values.initContainers.qdrant.name }}
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z rag-vectordb 6333; do echo waiting for qdrant; sleep 3; done"]
         {{- end }}
       containers:
-        - name: fastembed
+        - name: {{ .Values.containerName }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
