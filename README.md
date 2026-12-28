@@ -11,7 +11,7 @@ A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF
 | `rag-embedder` | `rag-embedder` | `fastembed` | Generate document embeddings and index chunks |
 | `rag-vectordb` | `rag-vectordb` | `qdrant` or `chroma` | Persist vectors and retrieval payloads |
 | `rag-distiller` | `rag-distiller` | `reranker` | Cross-encoder reranking of the RRF candidate set |
-| `rag-search` | `retrieval` | `api` | Query embedding, hybrid retrieval, RRF, orchestration and Groq answer generation |
+| `retrieval` | `retrieval` | `api` | Query embedding, hybrid retrieval, RRF, orchestration and Groq answer generation |
 
 Indexing flow: **parser → chunker → embedder → vectordb**.
 
@@ -48,7 +48,7 @@ helm upgrade --install rag ./charts/rag-platform \
   --namespace ai --create-namespace \
   --set global.vectorStore=qdrant \
   --set global.ragFramework=langchain-core \
-  --set rag-search.credentials.groqApiKey='YOUR_GROQ_API_KEY'
+  --set rag-retrieval.credentials.groqApiKey='YOUR_GROQ_API_KEY'
 ```
 
 Use `global.vectorStore=chroma` for Chroma or `global.ragFramework=haystack` for Haystack. Shared framework and vector-store choices are set once under `global`. Groq credentials are injected through a Kubernetes Secret as `GROQ_API_KEY`.
