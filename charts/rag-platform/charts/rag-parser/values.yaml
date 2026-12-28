@@ -1,4 +1,6 @@
 fullnameOverride: rag-parser
+containerName: parser
+syncContainerName: sync
 
 replicaCount: 1
 
