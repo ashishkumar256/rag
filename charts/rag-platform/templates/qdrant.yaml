@@ -31,7 +31,7 @@ metadata:
   name: rag-vectordb
 spec:
   serviceName: rag-vectordb
-  replicas: 1
+  replicas: {{ .Values.qdrant.replicaCount }}
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
@@ -48,9 +48,9 @@ spec:
           imagePullPolicy: {{ .Values.qdrant.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 6333
+              containerPort: {{ .Values.qdrant.containerHttpPort }}
             - name: grpc
-              containerPort: 6334
+              containerPort: {{ .Values.qdrant.containerGrpcPort }}
           readinessProbe:
             httpGet:
               path: /readyz
@@ -59,12 +59,12 @@ spec:
             periodSeconds: 10
           volumeMounts:
             - name: storage
-              mountPath: /qdrant/storage
+              mountPath: {{ .Values.qdrant.persistence.mountPath }}
   volumeClaimTemplates:
     - metadata:
         name: storage
       spec:
-        accessModes: ["ReadWriteOnce"]
+        accessModes: [{{ .Values.qdrant.persistence.accessMode | quote }}]
         {{- if .Values.qdrant.persistence.storageClassName }}
         storageClassName: {{ .Values.qdrant.persistence.storageClassName | quote }}
         {{- end }}
