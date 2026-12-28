@@ -29,9 +29,9 @@ spec:
               containerPort: 8000
           env:
             - name: REDIS_URL
-              value: {{ .Values.global.redisUrl | default "redis://rag-cache:6379/0" | quote }}
+              value: {{ .Values.global.redisUrl | quote }}
             - name: PDF_PARSER
-              value: {{ .Values.rag.pdfParser | default "pymupdf" | quote }}
+              value: {{ .Values.rag.pdfParser | quote }}
             - name: PDF_DIR
               value: {{ .Values.rag.pdfDir | quote }}
             - name: PARSED_DIR
@@ -144,10 +144,10 @@ spec:
         name: parsed-data
       spec:
         accessModes:
-          - {{ .Values.storage.accessMode | default "ReadWriteOnce" }}
+          - {{ .Values.storage.accessMode }}
         resources:
           requests:
-            storage: {{ .Values.storage.size | default "5Gi" }}
+            storage: {{ .Values.storage.size }}
         {{- with .Values.storage.storageClassName }}
         storageClassName: {{ . | quote }}
         {{- end }}
