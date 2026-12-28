@@ -8,6 +8,7 @@ image:
   pullPolicy: IfNotPresent
 
 service:
+  name: retrieval
   type: NodePort
   port: 8000
   nodePort: 30800
