@@ -28,7 +28,7 @@ spec:
           command: ["sh", "-c", "until nc -z rag-vectordb 6333; do echo waiting for qdrant; sleep 3; done"]
         {{- end }}
       containers:
-        - name: {{ .Values.containerName }}
+        - name: {{ .Values.global.embeddingProvider | default "fastembed" }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
