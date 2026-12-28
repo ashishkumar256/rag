@@ -18,17 +18,17 @@ spec:
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
       initContainers:
-        {{- if eq (.Values.global.vectorStore | default "chroma") "chroma" }}
+        {{- if eq (.Values.global.vectorStore) "chroma" }}
         - name: {{ .Values.initContainers.chroma.name }}
           image: busybox:1.36
-          command: ["sh", "-c", 'until nc -z {{ .Values.chroma.host | default "rag-vectordb-chroma" }} {{ .Values.chroma.port | default 8000 }}; do echo waiting for chroma; sleep 3; done']
+          command: ["sh", "-c", 'until nc -z {{ .Values.chroma.host }} {{ .Values.chroma.port }}; do echo waiting for chroma; sleep 3; done']
         {{- else }}
         - name: {{ .Values.initContainers.qdrant.name }}
           image: busybox:1.36
-          command: ["sh", "-c", "until nc -z rag-vectordb 6333; do echo waiting for qdrant; sleep 3; done"]
+          command: ["sh", "-c", "until nc -z {{ .Values.qdrant.host }} {{ .Values.qdrant.port }}; do echo waiting for qdrant; sleep 3; done"]
         {{- end }}
       containers:
-        - name: {{ .Values.global.embeddingProvider | default "fastembed" }}
+        - name: {{ .Values.global.embeddingProvider }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
@@ -36,17 +36,17 @@ spec:
               containerPort: 8000
           env:
             - name: REDIS_URL
-              value: {{ .Values.global.redisUrl | default "redis://rag-cache:6379/0" | quote }}
+              value: {{ .Values.global.redisUrl | quote }}
             - name: RAG_FRAMEWORK
-              value: {{ .Values.global.ragFramework | default "langchain-core" | quote }}
+              value: {{ .Values.global.ragFramework | quote }}
             - name: VECTOR_STORE
               value: {{ .Values.global.vectorStore | default "chroma" | quote }}
             - name: QDRANT_URL
-              value: {{ .Values.qdrant.url | default "http://rag-vectordb:6333" | quote }}
+              value: {{ .Values.qdrant.url | quote }}
             - name: QDRANT_COLLECTION
-              value: {{ .Values.rag.collection | default "eks_runbooks" | quote }}
+              value: {{ .Values.rag.collection | quote }}
             - name: EMBEDDING_DIM
-              value: {{ .Values.rag.embeddingDim | default 384 | quote }}
+              value: {{ .Values.rag.embeddingDim | quote }}
             - name: CHROMA_HOST
               value: {{ .Values.chroma.host | default "rag-vectordb-chroma" | quote }}
             - name: CHROMA_PORT
@@ -54,7 +54,7 @@ spec:
             - name: CHROMA_COLLECTION
               value: {{ .Values.rag.collection | default "eks_runbooks" | quote }}
             - name: EMBED_MODEL
-              value: {{ .Values.rag.embeddingModel | default "BAAI/bge-small-en-v1.5" | quote }}
+              value: {{ .Values.rag.embeddingModel | quote }}
           startupProbe:
             httpGet:
               path: /health/live
