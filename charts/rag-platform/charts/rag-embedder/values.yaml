@@ -13,11 +13,6 @@ service:
   type: NodePort
   port: 8000
   nodePort: 30803
-global:
-  redisUrl: redis://rag-cache:6379/0
-  ragFramework: langchain-core
-  vectorStore: chroma
-  embeddingProvider: fastembed
 chroma:
   host: rag-vectordb-chroma
   port: 8000
