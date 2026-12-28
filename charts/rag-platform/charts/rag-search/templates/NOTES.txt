@@ -1,7 +1,7 @@
-rag-search is deployed.
+rag-search workload is deployed.
 
-API Service:
-  kubectl port-forward svc/{{ include "rag-search.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+Kubernetes Service:
+  kubectl port-forward svc/{{ .Values.service.name | default "retrieval" }} {{ .Values.service.port }}:{{ .Values.service.port }}
 
 Ask a question:
   curl -X POST http://localhost:{{ .Values.service.port }}/ask \
