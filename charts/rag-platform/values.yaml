@@ -36,7 +36,6 @@ rag-parser:
 
 rag-chunker:
   enabled: true
-  containerName: chunker
   image:
     repository: ashishkumar256/rag-chunker
     tag: "4"
