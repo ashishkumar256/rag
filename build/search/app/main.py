@@ -76,7 +76,7 @@ async def dependency_monitor():
         try:
             dependency_status.update(await asyncio.to_thread(check_dependencies))
         except Exception as exc:
-            print(f"Search dependency health check failed: {exc}", flush=True)
+            print(f"Retrieval dependency health check failed: {exc}", flush=True)
         await asyncio.sleep(10)
 
 
@@ -108,7 +108,7 @@ async def periodic_corpus_sync():
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     global backend
-    backend = create_backend("search")
+    backend = create_backend("retrieval")
     dependency_task = asyncio.create_task(dependency_monitor())
     corpus_task = None
     if get_vector_store() != "qdrant":
@@ -126,11 +126,11 @@ async def lifespan(_: FastAPI):
         return_exceptions=True,
     )
 
-app = FastAPI(title="Runbook RAG Search Service", version="3.0.0", lifespan=lifespan)
+app = FastAPI(title="Runbook RAG Retrieval Service", version="3.0.0", lifespan=lifespan)
 
 @app.get("/health/live")
 def health_live():
-    return {"status": "ok", "service": "search"}
+    return {"status": "ok", "service": "retrieval"}
 
 
 @app.get("/health/ready")
@@ -145,17 +145,17 @@ def health_ready():
             status_code=503,
             detail={"status": "not_ready", "dependencies": dependencies},
         )
-    return {"status": "ready", "service": "search", "dependencies": dependencies}
+    return {"status": "ready", "service": "retrieval", "dependencies": dependencies}
 
 
 @app.get("/health/status")
 def health_status():
     return {
-        "service": "search",
+        "service": "retrieval",
         "dependencies": dependency_status,
         "indexed_chunks": len(indexed_chunks),
         "indexed_files": sorted(indexed_files),
-        "checkpoint": checkpoint_status("search"),
+        "checkpoint": checkpoint_status("retrieval"),
     }
 
 
@@ -168,7 +168,7 @@ def health():
 def ask(request: AskRequest):
     health_ready()
     request_id = str(uuid.uuid4())
-    checkpoint("search", request_id, "request", "in_progress")
+    checkpoint("retrieval", request_id, "request", "in_progress")
     try:
         requested_top_k = request.top_k or TOP_K
         candidate_limit = max(requested_top_k * 3, 15)
@@ -226,13 +226,13 @@ def ask(request: AskRequest):
                     rrf_score=round(float(metadata["rrf_score"]), 6) if metadata.get("rrf_score") is not None else None,
                     reranker_score=round(float(metadata["reranker_score"]), 6) if metadata.get("reranker_score") is not None else None,
                 ))
-        checkpoint("search", request_id, "request", "completed", sources=len(sources))
+        checkpoint("retrieval", request_id, "request", "completed", sources=len(sources))
         return AskResponse(answer=answer, sources=sources)
     except HTTPException as exc:
-        checkpoint("search", request_id, "request", "failed", error=str(exc.detail))
+        checkpoint("retrieval", request_id, "request", "failed", error=str(exc.detail))
         raise
     except Exception as exc:
-        checkpoint("search", request_id, "request", "failed", error=str(exc))
+        checkpoint("retrieval", request_id, "request", "failed", error=str(exc))
         raise HTTPException(status_code=500, detail=str(exc))
 
 @app.get("/documents")
