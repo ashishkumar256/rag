@@ -14,6 +14,8 @@ service:
   type: NodePort
   port: 8000
   nodePort: 30803
+chroma: {}
+qdrant: {}
 rag:
   embeddingDim: 384
   collection: eks_runbooks
