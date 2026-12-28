@@ -36,7 +36,7 @@ rag-parser:
 
 rag-chunker:
   enabled: true
-  containerName: api
+  containerName: &chunkerMainContainer api
   image:
     repository: ashishkumar256/rag-chunker
     tag: "4"
@@ -53,7 +53,7 @@ rag-chunker:
 
 rag-embedder:
   enabled: true
-  containerName: fastembed
+  containerName: &embedderMainContainer fastembed
   initContainers:
     chroma:
       name: wait-for-chroma
