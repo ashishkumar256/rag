@@ -1,4 +1,5 @@
 fullnameOverride: rag-distiller
+containerName: reranker
 replicaCount: 1
 image:
   repository: ashishkumar256/rag-distiller
