@@ -1,0 +1,56 @@
+fullnameOverride: retrieval
+
+replicaCount: 1
+
+image:
+  repository: ashishkumar256/rag-search
+  tag: "9"
+  pullPolicy: IfNotPresent
+
+service:
+  name: retrieval
+  type: NodePort
+  port: 8000
+  nodePort: 30800
+
+rag:
+  embeddingDim: 384
+  collection: eks_runbooks
+  embeddingModel: BAAI/bge-small-en-v1.5
+  topK: 5
+
+chunker:
+  url: http://rag-chunker:8000
+
+distiller:
+  url: http://rag-distiller:8000
+
+chroma:
+  host: rag-vectordb-chroma
+  port: 8000
+
+qdrant:
+  url: http://rag-vectordb:6333
+  host: rag-vectordb
+  port: 6333
+
+groq:
+  model: openai/gpt-oss-120b
+
+credentials:
+  groqApiKey: ""
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: rag.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
