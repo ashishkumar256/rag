@@ -134,6 +134,8 @@ rag-distiller:
 
 chroma:
   containerName: chroma
+  replicaCount: 1
+  containerPort: 8000
   image:
     repository: chromadb/chroma
     tag: "0.5.23"
@@ -143,6 +145,8 @@ chroma:
     port: 8000
     nodePort: 30632
   persistence:
+    accessMode: ReadWriteOnce
+    mountPath: /chroma/chroma
     size: 10Gi
     storageClassName: ""
 
