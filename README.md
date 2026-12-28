@@ -28,7 +28,7 @@ docker build --build-arg PDF_PARSER=pymupdf -f build/parser/Dockerfile -t ashish
 docker build -f build/chunker/Dockerfile -t ashishkumar256/rag-chunker:1 ./build
 docker build -f build/embedder/Dockerfile -t ashishkumar256/rag-embedder:1 ./build
 docker build -f build/distiller/Dockerfile -t ashishkumar256/rag-distiller:1 ./build
-docker build -f build/retrieval/Dockerfile -t ashishkumar256/rag-retrieval:111 ./build
+docker build -f build/retrieval/Dockerfile -t ashishkumar256/rag-retrieval:11 ./build
 
 docker push ashishkumar256/rag-parser:1
 docker push ashishkumar256/rag-chunker:1
