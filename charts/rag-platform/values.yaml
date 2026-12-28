@@ -1,6 +1,7 @@
 global:
   vectorStore: chroma
   ragFramework: langchain-core
+  embeddingProvider: fastembed
 
 valkey:
   enabled: true
@@ -52,7 +53,6 @@ rag-chunker:
 
 rag-embedder:
   enabled: true
-  containerName: fastembed
   initContainers:
     chroma:
       name: wait-for-chroma
