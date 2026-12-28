@@ -32,6 +32,12 @@ groq:
 credentials:
   groqApiKey: ""
 
+chunker:
+  url: ""
+
+distiller:
+  url: ""
+
 ingress:
   enabled: false
   className: ""
