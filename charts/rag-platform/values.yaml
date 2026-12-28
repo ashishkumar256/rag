@@ -1,6 +1,6 @@
 global:
   vectorStore: chroma
-  ragFramework: langchain-core
+  ragFramework: &parserMainContainer langchain-core
 
 valkey:
   enabled: true
@@ -16,7 +16,7 @@ valkey:
 
 rag-parser:
   enabled: true
-  containerName: parser
+  containerName: *parserMainContainer
   syncContainerName: sync
   image:
     repository: ashishkumar256/rag-parser
