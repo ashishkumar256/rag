@@ -96,6 +96,10 @@ rag-retrieval:
     model: openai/gpt-oss-120b
   credentials:
     groqApiKey: ""
+  chunker:
+    url: ""
+  distiller:
+    url: ""
 
 rag-distiller:
   enabled: true
