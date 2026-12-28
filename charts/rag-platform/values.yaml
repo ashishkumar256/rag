@@ -97,9 +97,9 @@ rag-retrieval:
   credentials:
     groqApiKey: ""
   chunker:
-    url: ""
+    url: "http://rag-chunker:8000"
   distiller:
-    url: ""
+    url: "http://rag-distiller:8000"
 
 rag-distiller:
   enabled: true
