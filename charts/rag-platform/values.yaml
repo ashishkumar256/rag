@@ -45,7 +45,10 @@ rag-chunker:
     port: 8000
     nodePort: 30802
   parser:
+    url: "http://rag-parser:8000"
     syncInterval: 60
+  embedder:
+    url: "http://rag-embedder:8000"
   batchSize: 100
   rag:
     chunkSize: 900
