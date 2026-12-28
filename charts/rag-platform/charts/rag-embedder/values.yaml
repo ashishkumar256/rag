@@ -5,6 +5,7 @@ initContainers:
   qdrant:
     name: wait-for-qdrant
 replicaCount: 1
+containerPort: 8000
 image:
   repository: ashishkumar256/rag-embedder
   tag: "2"
