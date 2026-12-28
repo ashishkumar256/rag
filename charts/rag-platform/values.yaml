@@ -2,6 +2,7 @@ global:
   vectorStore: chroma
   ragFramework: langchain-core
   embeddingProvider: fastembed
+  redisUrl: redis://rag-cache:6379/0
 
 valkey:
   enabled: true
@@ -68,6 +69,18 @@ rag-embedder:
     type: NodePort
     port: 8000
     nodePort: 30803
+  global:
+    redisUrl: redis://rag-cache:6379/0
+    ragFramework: langchain-core
+    vectorStore: chroma
+    embeddingProvider: fastembed
+  chroma:
+    host: rag-vectordb-chroma
+    port: 8000
+  qdrant:
+    url: http://rag-vectordb:6333
+    host: rag-vectordb
+    port: 6333
   rag:
     embeddingDim: 384
     collection: eks_runbooks
@@ -90,6 +103,17 @@ rag-retrieval:
     type: NodePort
     port: 8000
     nodePort: 30800
+  global:
+    redisUrl: redis://rag-cache:6379/0
+    ragFramework: langchain-core
+    vectorStore: chroma
+  qdrant:
+    url: http://rag-vectordb:6333
+    host: rag-vectordb
+    port: 6333
+  chroma:
+    host: rag-vectordb-chroma
+    port: 8000
   rag:
     embeddingDim: 384
     collection: eks_runbooks
