@@ -43,7 +43,7 @@ spec:
         app.kubernetes.io/component: qdrant
     spec:
       containers:
-        - name: qdrant
+        - name: {{ .Values.qdrant.containerName }}
           image: "{{ .Values.qdrant.image.repository }}:{{ .Values.qdrant.image.tag }}"
           imagePullPolicy: {{ .Values.qdrant.image.pullPolicy }}
           ports:
