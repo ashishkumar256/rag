@@ -1,4 +1,4 @@
-"""Collect answers and retrieved contexts from the existing rag-search API."""
+"""Collect answers and retrieved contexts from the existing retrieval API."""
 
 from __future__ import annotations
 
