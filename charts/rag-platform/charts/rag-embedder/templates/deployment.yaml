@@ -40,7 +40,7 @@ spec:
             - name: RAG_FRAMEWORK
               value: {{ .Values.global.ragFramework | quote }}
             - name: VECTOR_STORE
-              value: {{ .Values.global.vectorStore | default "chroma" | quote }}
+              value: {{ .Values.global.vectorStore | quote }}
             - name: QDRANT_URL
               value: {{ .Values.qdrant.url | quote }}
             - name: QDRANT_COLLECTION
@@ -48,11 +48,11 @@ spec:
             - name: EMBEDDING_DIM
               value: {{ .Values.rag.embeddingDim | quote }}
             - name: CHROMA_HOST
-              value: {{ .Values.chroma.host | default "rag-vectordb-chroma" | quote }}
+              value: {{ .Values.chroma.host | quote }}
             - name: CHROMA_PORT
-              value: {{ .Values.chroma.port | default 8000 | quote }}
+              value: {{ .Values.chroma.port | quote }}
             - name: CHROMA_COLLECTION
-              value: {{ .Values.rag.collection | default "eks_runbooks" | quote }}
+              value: {{ .Values.rag.collection | quote }}
             - name: EMBED_MODEL
               value: {{ .Values.rag.embeddingModel | quote }}
           startupProbe:
