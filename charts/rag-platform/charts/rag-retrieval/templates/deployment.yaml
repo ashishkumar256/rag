@@ -48,9 +48,9 @@ spec:
             - name: TOP_K
               value: {{ .Values.rag.topK | quote }}
             - name: CHUNKER_API_URL
-              value: {{ ((.Values.chunker | default dict).url) | default "http://rag-chunker:8000" | quote }}
+              value: {{ .Values.chunker.url | quote }}
             - name: DISTILLER_API_URL
-              value: {{ ((.Values.distiller | default dict).url) | default "http://rag-distiller:8000" | quote }}
+              value: {{ .Values.distiller.url | quote }}
             - name: GROQ_MODEL
               value: {{ .Values.groq.model | quote }}
             - name: GROQ_API_KEY
