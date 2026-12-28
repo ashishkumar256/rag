@@ -1,4 +1,10 @@
 fullnameOverride: retrieval
+containerName: api
+initContainers:
+  chroma:
+    name: wait-for-chroma
+  qdrant:
+    name: wait-for-qdrant
 
 replicaCount: 1
 
