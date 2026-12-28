@@ -57,8 +57,8 @@ Use `global.vectorStore=chroma` for Chroma or `global.ragFramework=haystack` for
 
 | Kubernetes Service | Internal endpoint | Local NodePort |
 |---|---|---:|
-| Parser | `http://rag-parser:8000` | 30800 |
-| Retrieval API | `http://retrieval:8000` | 30802 |
+| Parser | `http://rag-parser:8000` | 30801 |
+| Retrieval API | `http://retrieval:8000` | 30800 |
 | Chunker | `http://rag-chunker:8000` | ClusterIP |
 | Embedder | `http://rag-embedder:8000` | ClusterIP |
 | Distiller | `http://rag-distiller:8000` | ClusterIP |
