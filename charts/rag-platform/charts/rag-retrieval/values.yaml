@@ -13,10 +13,6 @@ image:
   tag: "11"
   pullPolicy: IfNotPresent
 
-global:
-  redisUrl: redis://rag-cache:6379/0
-  ragFramework: langchain-core
-  vectorStore: chroma
 service:
   name: retrieval
   type: NodePort
