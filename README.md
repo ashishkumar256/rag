@@ -4,20 +4,20 @@ A Kubernetes-deployable Retrieval-Augmented Generation platform for querying PDF
 
 ## Workload architecture
 
-| Deployment | Container | Responsibility |
-|---|---|---|
-| `rag-parser` | `sync` + selected parser (`pymupdf`, `pymupdf4llm`, or `docling`) | Synchronize PDFs and extract page text |
-| `rag-chunker` | `langchain` or `haystack` | Split parsed pages into stable chunks and preserve source metadata |
-| `rag-embedder` | `fastembed` | Generate document embeddings and index chunks |
-| `rag-vectordb` | `qdrant` or `chroma` | Persist vectors and retrieval payloads |
-| `rag-distiller` | `reranker` | Cross-encoder reranking of the RRF candidate set |
-| `rag-search` | `api` | Query embedding, hybrid retrieval, RRF, orchestration and Groq answer generation |
+| Deployment | Kubernetes Service | Container | Responsibility |
+|---|---|---|---|
+| `rag-parser` | `rag-parser` | `sync` + selected parser (`pymupdf`, `pymupdf4llm`, or `docling`) | Synchronize PDFs and extract page text |
+| `rag-chunker` | `rag-chunker` | `langchain` or `haystack` | Split parsed pages into stable chunks and preserve source metadata |
+| `rag-embedder` | `rag-embedder` | `fastembed` | Generate document embeddings and index chunks |
+| `rag-vectordb` | `rag-vectordb` | `qdrant` or `chroma` | Persist vectors and retrieval payloads |
+| `rag-distiller` | `rag-distiller` | `reranker` | Cross-encoder reranking of the RRF candidate set |
+| `rag-search` | `retrieval` | `api` | Query embedding, hybrid retrieval, RRF, orchestration and Groq answer generation |
 
 Indexing flow: **parser → chunker → embedder → vectordb**.
 
-Query flow: **search → dense/BM25 retrieval → RRF → distiller → LLM**. The reranker model is loaded only by `rag-distiller`. Search readiness requires the distiller to report ready; search never silently falls back to unreranked results.
+Query flow: **retrieval → dense/BM25 retrieval → RRF → distiller → LLM**. The reranker model is loaded only by `rag-distiller`. Retrieval readiness requires the distiller to report ready; retrieval never silently falls back to unreranked results.
 
-The parser owns its parsed-data PVC. The chunker reads parsed pages through the parser API and sends chunk batches to the embedder API. Search obtains the chunk corpus from the chunker for Chroma BM25; Qdrant uses its native dense+sparse hybrid retrieval.
+The parser owns its parsed-data PVC. The chunker reads parsed pages through the parser API and sends chunk batches to the embedder API. Retrieval obtains the chunk corpus from the chunker for Chroma BM25; Qdrant uses its native dense+sparse hybrid retrieval.
 
 ## Build and push images
 
@@ -55,10 +55,10 @@ Use `global.vectorStore=chroma` for Chroma or `global.ragFramework=haystack` for
 
 ## Services
 
-| Service | Internal endpoint | Local NodePort |
+| Kubernetes Service | Internal endpoint | Local NodePort |
 |---|---|---:|
 | Parser | `http://rag-parser:8000` | 30800 |
-| Search API | `http://rag-search:8000` | 30802 |
+| Retrieval API | `http://retrieval:8000` | 30802 |
 | Chunker | `http://rag-chunker:8000` | ClusterIP |
 | Embedder | `http://rag-embedder:8000` | ClusterIP |
 | Distiller | `http://rag-distiller:8000` | ClusterIP |
@@ -71,5 +71,5 @@ Use `global.vectorStore=chroma` for Chroma or `global.ragFramework=haystack` for
 - The embedder indexes with stable chunk IDs so reprocessing does not require deleting the vector collection.
 - Qdrant BM25/sparse index initialization is performed after embedding batches are written.
 - The distiller exposes `/health/live`, `/health/ready`, `/health/status`, and `/rerank`. Readiness stays 503 until the model is loaded and smoke-tested.
-- Search exposes `/health/live`, `/health/ready`, `/health/status`, `/ask`, and `/documents`.
+- Retrieval exposes `/health/live`, `/health/ready`, `/health/status`, `/ask`, and `/documents`.
 - No CPU or memory requests/limits are set by these workload charts.
