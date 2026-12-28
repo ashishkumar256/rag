@@ -23,7 +23,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 8000
+              containerPort: {{ .Values.containerPort }}
           env:
             - name: REDIS_URL
               value: {{ .Values.global.redisUrl | quote }}
@@ -84,7 +84,7 @@ spec:
         - name: {{ .Values.initContainers.chroma.name }}
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ .Values.chroma.host }} {{ .Values.chroma.port }}; do echo waiting for chroma; sleep 3; done"]
-        {{- else if eq (.Values.global.vectorStore | default "chroma") "qdrant" }}
+        {{- else if eq .Values.global.vectorStore "qdrant" }}
         - name: {{ .Values.initContainers.qdrant.name }}
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ .Values.qdrant.host }} {{ .Values.qdrant.port }}; do echo waiting for qdrant; sleep 3; done"]

@@ -1,6 +1,7 @@
 fullnameOverride: rag-distiller
 containerName: reranker
 replicaCount: 1
+containerPort: 8000
 image:
   repository: ashishkumar256/rag-distiller
   tag: "1"

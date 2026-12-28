@@ -26,7 +26,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 8000
+              containerPort: {{ .Values.containerPort }}
           env:
             - name: REDIS_URL
               value: {{ .Values.global.redisUrl | quote }}
@@ -84,7 +84,7 @@ spec:
             - --link=runbooks
             - --period={{ .Values.runbooks.period }}
             - --depth=1
-            - --http-bind=:2020
+            - --http-bind=:{{ .Values.runbooks.httpPort }}
             - --init-max-failures=0
             - --max-failures=5
           {{- if .Values.runbooks.existingSecret }}
@@ -106,21 +106,21 @@ spec:
           startupProbe:
             httpGet:
               path: /
-              port: 2020
+              port: {{ .Values.runbooks.httpPort }}
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /
-              port: 2020
+              port: {{ .Values.runbooks.httpPort }}
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 1
           livenessProbe:
             httpGet:
               path: /
-              port: 2020
+              port: {{ .Values.runbooks.httpPort }}
             periodSeconds: 15
             timeoutSeconds: 3
             failureThreshold: 3

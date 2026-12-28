@@ -7,16 +7,13 @@ initContainers:
     name: wait-for-qdrant
 
 replicaCount: 1
+containerPort: 8000
 
 image:
   repository: ashishkumar256/rag-retrieval
   tag: "11"
   pullPolicy: IfNotPresent
 
-global:
-  redisUrl: redis://rag-cache:6379/0
-  ragFramework: langchain-core
-  vectorStore: chroma
 service:
   name: retrieval
   type: NodePort

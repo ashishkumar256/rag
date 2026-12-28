@@ -1,5 +1,6 @@
 fullnameOverride: rag-chunker
 replicaCount: 1
+containerPort: 8000
 image:
   repository: ashishkumar256/rag-chunker
   tag: "3"
