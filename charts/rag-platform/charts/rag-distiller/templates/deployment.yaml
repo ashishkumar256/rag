@@ -26,9 +26,9 @@ spec:
               containerPort: 8000
           env:
             - name: REDIS_URL
-              value: {{ .Values.global.redisUrl | default "redis://rag-cache:6379/0" | quote }}
+              value: {{ .Values.global.redisUrl | quote }}
             - name: RERANKER_MODEL
-              value: {{ .Values.reranker.model | default "BAAI/bge-reranker-base" | quote }}
+              value: {{ .Values.reranker.model | quote }}
           startupProbe:
             httpGet:
               path: /health/live
