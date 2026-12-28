@@ -19,7 +19,7 @@ global:
 - `rag-embedder`: `fastembed` container, responsible for embedding and indexing.
 - `rag-vectordb`: Qdrant or Chroma.
 - `rag-distiller`: `reranker` container; owns the cross-encoder model.
-- `rag-search` Deployment: `api` container; exposed internally by the Kubernetes Service `retrieval`; handles query embedding, retrieval, RRF, API orchestration and LLM calls.
+- `retrieval` Deployment: `api` container; exposed by the Kubernetes Service `retrieval`; handles query embedding, retrieval, RRF, API orchestration and LLM calls.
 
 Index flow: parser → chunker → embedder → vector database.
 
@@ -33,7 +33,7 @@ helm upgrade --install rag ./charts/rag-platform \
   --namespace ai --create-namespace \
   --set global.vectorStore=qdrant \
   --set global.ragFramework=langchain-core \
-  --set rag-search.credentials.groqApiKey='YOUR_GROQ_API_KEY'
+  --set rag-retrieval.credentials.groqApiKey='YOUR_GROQ_API_KEY'
 ```
 
 ## NodePorts
