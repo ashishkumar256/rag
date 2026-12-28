@@ -37,7 +37,7 @@ spec:
         app.kubernetes.io/component: chroma
     spec:
       containers:
-        - name: chroma
+        - name: {{ .Values.chroma.containerName }}
           image: "{{ .Values.chroma.image.repository }}:{{ .Values.chroma.image.tag }}"
           imagePullPolicy: {{ .Values.chroma.image.pullPolicy }}
           ports:
