@@ -27,7 +27,7 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ $.Values.service.name | default "retrieval" }}
+                name: {{ $.Values.service.name }}
                 port:
                   number: {{ $.Values.service.port }}
           {{- end }}
