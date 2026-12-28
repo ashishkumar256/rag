@@ -5,6 +5,7 @@ global:
 
 valkey:
   enabled: true
+  containerName: valkey
   image: valkey/valkey:8.1-alpine
   persistence:
     size: 2Gi
@@ -16,6 +17,8 @@ valkey:
 
 rag-parser:
   enabled: true
+  containerName: parser
+  syncContainerName: sync
   image:
     repository: ashishkumar256/rag-parser
     tag: "5"
@@ -34,6 +37,7 @@ rag-parser:
 
 rag-chunker:
   enabled: true
+  containerName: api
   image:
     repository: ashishkumar256/rag-chunker
     tag: "4"
@@ -53,6 +57,12 @@ rag-chunker:
 
 rag-embedder:
   enabled: true
+  containerName: fastembed
+  initContainers:
+    chroma:
+      name: wait-for-chroma
+    qdrant:
+      name: wait-for-qdrant
   image:
     repository: ashishkumar256/rag-embedder
     tag: "3"
@@ -72,6 +82,12 @@ rag-embedder:
 
 rag-retrieval:
   enabled: true
+  containerName: api
+  initContainers:
+    chroma:
+      name: wait-for-chroma
+    qdrant:
+      name: wait-for-qdrant
   image:
     repository: ashishkumar256/rag-retrieval
     tag: "11"
@@ -97,6 +113,7 @@ rag-retrieval:
 
 rag-distiller:
   enabled: true
+  containerName: reranker
   image:
     repository: ashishkumar256/rag-distiller
     tag: "2"
@@ -108,6 +125,7 @@ rag-distiller:
     model: BAAI/bge-reranker-base #BAAI/bge-reranker-v2-m3
 
 chroma:
+  containerName: chroma
   image:
     repository: chromadb/chroma
     tag: "0.5.23"
@@ -121,6 +139,7 @@ chroma:
     storageClassName: ""
 
 qdrant:
+  containerName: qdrant
   image:
     repository: qdrant/qdrant
     tag: v1.20.1
