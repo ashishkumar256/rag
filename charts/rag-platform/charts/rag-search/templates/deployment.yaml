@@ -4,18 +4,18 @@ metadata:
   name: {{ include "rag-search.fullname" . }}
   labels:
     {{- include "rag-search.labels" . | nindent 4 }}
-    app.kubernetes.io/component: search
+    app.kubernetes.io/component: retrieval
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
-      app.kubernetes.io/component: search
+      app.kubernetes.io/component: retrieval
   template:
     metadata:
       labels:
         app.kubernetes.io/instance: {{ .Release.Name }}
-        app.kubernetes.io/component: search
+        app.kubernetes.io/component: retrieval
     spec:
       containers:
         - name: api
