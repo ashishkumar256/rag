@@ -59,7 +59,7 @@ spec:
         app.kubernetes.io/name: rag-cache
     spec:
       containers:
-        - name: valkey
+        - name: {{ .Values.valkey.containerName }}
           image: {{ .Values.valkey.image | quote }}
           imagePullPolicy: IfNotPresent
           command: ["valkey-server", "/etc/valkey/valkey.conf"]
