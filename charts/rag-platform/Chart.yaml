@@ -17,10 +17,10 @@ dependencies:
     version: 0.1.0
     repository: file://charts/rag-embedder
     condition: rag-embedder.enabled
-  - name: rag-search
+  - name: rag-retrieval
     version: 0.1.0
-    repository: file://charts/rag-search
-    condition: rag-search.enabled
+    repository: file://charts/rag-retrieval
+    condition: rag-retrieval.enabled
   - name: rag-distiller
     version: 0.1.0
     repository: file://charts/rag-distiller
