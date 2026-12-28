@@ -1,5 +1,5 @@
 {{- define "rag-retrieval.fullname" -}}
-{{- default (printf "%s-%s" .Release.Name .Chart.Name) .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 {{- define "rag-retrieval.labels" -}}
 app.kubernetes.io/name: retrieval
