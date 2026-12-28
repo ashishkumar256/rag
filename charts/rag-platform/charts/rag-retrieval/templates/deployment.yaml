@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rag-retrieval.fullname" . }}
+  labels:
+    {{- include "rag-retrieval.labels" . | nindent 4 }}
+    app.kubernetes.io/component: retrieval
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: retrieval
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: retrieval
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: REDIS_URL
+              value: {{ .Values.global.redisUrl | default "redis://rag-cache:6379/0" | quote }}
+            - name: RAG_FRAMEWORK
+              value: {{ (.Values.global.ragFramework | default "langchain-core" ) | quote }}
+            - name: VECTOR_STORE
+              value: {{ (.Values.global.vectorStore | default "chroma") | quote }}
+            - name: QDRANT_URL
+              value: {{ ((.Values.qdrant | default dict).url) | default "http://rag-vectordb:6333" | quote }}
+            - name: QDRANT_COLLECTION
+              value: {{ .Values.rag.collection | quote }}
+            - name: EMBEDDING_DIM
+              value: {{ .Values.rag.embeddingDim | quote }}
+            - name: CHROMA_HOST
+              value: {{ ((.Values.chroma | default dict).host) | default "rag-vectordb-chroma" | quote }}
+            - name: CHROMA_PORT
+              value: {{ ((.Values.chroma | default dict).port) | default 8000 | quote }}
+            - name: CHROMA_COLLECTION
+              value: {{ .Values.rag.collection | quote }}
+            - name: EMBED_MODEL
+              value: {{ .Values.rag.embeddingModel | quote }}
+            - name: TOP_K
+              value: {{ .Values.rag.topK | quote }}
+            - name: CHUNKER_API_URL
+              value: {{ .Values.chunker.url | default "http://rag-chunker:8000" | quote }}
+            - name: DISTILLER_API_URL
+              value: {{ .Values.distiller.url | default "http://rag-distiller:8000" | quote }}
+            - name: GROQ_MODEL
+              value: {{ .Values.groq.model | quote }}
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "rag-retrieval.credentialsSecretName" . }}
+                  key: GROQ_API_KEY
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+      initContainers:
+        {{- if eq (.Values.global.vectorStore | default "chroma") "chroma" }}
+        - name: wait-for-chroma
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z {{ ((.Values.chroma | default dict).host) | default "rag-vectordb-chroma" }} {{ ((.Values.chroma | default dict).port) | default 8000 }}; do echo waiting for chroma; sleep 3; done"]
+        {{- else if eq (.Values.global.vectorStore | default "chroma") "qdrant" }}
+        - name: wait-for-qdrant
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z {{ ((.Values.qdrant | default dict).host) | default "rag-vectordb" }} {{ ((.Values.qdrant | default dict).port) | default 6333 }}; do echo waiting for qdrant; sleep 3; done"]
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
