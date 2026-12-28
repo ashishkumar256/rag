@@ -1,3 +1,3 @@
 {{- define "rag-chunker.fullname" -}}
-{{- .Values.fullnameOverride | default "rag-chunker" -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
