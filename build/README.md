@@ -12,7 +12,7 @@ build/
 ├── parser/
 ├── chunker/
 ├── embedder/
-├── search/
+├── retrieval/
 └── distiller/
 ```
 
@@ -24,7 +24,7 @@ Run from the repository root:
 docker build --build-arg PDF_PARSER=pymupdf -f build/parser/Dockerfile -t rag-parser:local ./build
 docker build -f build/chunker/Dockerfile -t rag-chunker:local ./build
 docker build -f build/embedder/Dockerfile -t rag-embedder:local ./build
-docker build -f build/search/Dockerfile -t rag-search:local ./build
+docker build -f build/retrieval/Dockerfile -t rag-retrieval:local ./build
 docker build -f build/distiller/Dockerfile -t rag-distiller:local ./build
 ```
 
