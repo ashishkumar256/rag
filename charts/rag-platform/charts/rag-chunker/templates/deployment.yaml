@@ -26,19 +26,19 @@ spec:
               containerPort: 8000
           env:
             - name: REDIS_URL
-              value: {{ .Values.global.redisUrl | default "redis://rag-cache:6379/0" | quote }}
+              value: {{ .Values.global.redisUrl | quote }}
             - name: PARSER_API_URL
               value: {{ .Values.parser.url | quote }}
             - name: EMBEDDER_API_URL
               value: {{ .Values.embedder.url | quote }}
             - name: PARSER_SYNC_INTERVAL
-              value: {{ .Values.parser.syncInterval | default 60 | quote }}
+              value: {{ .Values.parser.syncInterval | quote }}
             - name: CHUNK_BATCH_SIZE
-              value: {{ .Values.batchSize | default 100 | quote }}
+              value: {{ .Values.batchSize | quote }}
             - name: CHUNK_SIZE
-              value: {{ .Values.rag.chunkSize | default 900 | quote }}
+              value: {{ .Values.rag.chunkSize | quote }}
             - name: CHUNK_OVERLAP
-              value: {{ .Values.rag.chunkOverlap | default 150 | quote }}
+              value: {{ .Values.rag.chunkOverlap | quote }}
           startupProbe:
             httpGet:
               path: /health/live
