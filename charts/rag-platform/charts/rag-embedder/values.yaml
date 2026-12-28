@@ -1,4 +1,10 @@
 fullnameOverride: rag-embedder
+containerName: fastembed
+initContainers:
+  chroma:
+    name: wait-for-chroma
+  qdrant:
+    name: wait-for-qdrant
 replicaCount: 1
 image:
   repository: ashishkumar256/rag-embedder
