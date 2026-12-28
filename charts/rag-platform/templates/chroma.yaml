@@ -25,7 +25,7 @@ metadata:
   name: rag-vectordb-chroma
 spec:
   serviceName: rag-vectordb-chroma
-  replicas: 1
+  replicas: {{ .Values.chroma.replicaCount }}
   selector:
     matchLabels:
       app.kubernetes.io/instance: {{ .Release.Name }}
@@ -42,12 +42,12 @@ spec:
           imagePullPolicy: {{ .Values.chroma.image.pullPolicy }}
           ports:
             - name: http
-              containerPort: 8000
+              containerPort: {{ .Values.chroma.containerPort }}
           env:
             - name: IS_PERSISTENT
               value: "TRUE"
             - name: PERSIST_DIRECTORY
-              value: /chroma/chroma
+              value: {{ .Values.chroma.persistence.mountPath | quote }}
           readinessProbe:
             httpGet:
               path: /api/v1/heartbeat
@@ -56,12 +56,12 @@ spec:
             periodSeconds: 10
           volumeMounts:
             - name: data
-              mountPath: /chroma/chroma
+              mountPath: {{ .Values.chroma.persistence.mountPath }}
   volumeClaimTemplates:
     - metadata:
         name: data
       spec:
-        accessModes: ["ReadWriteOnce"]
+        accessModes: [{{ .Values.chroma.persistence.accessMode | quote }}]
         {{- if .Values.chroma.persistence.storageClassName }}
         storageClassName: {{ .Values.chroma.persistence.storageClassName | quote }}
         {{- end }}
