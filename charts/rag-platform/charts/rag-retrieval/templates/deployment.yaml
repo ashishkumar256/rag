@@ -18,7 +18,7 @@ spec:
         app.kubernetes.io/component: retrieval
     spec:
       containers:
-        - name: api
+        - name: {{ .Values.containerName }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
@@ -81,11 +81,11 @@ spec:
             failureThreshold: 3
       initContainers:
         {{- if eq (.Values.global.vectorStore | default "chroma") "chroma" }}
-        - name: wait-for-chroma
+        - name: {{ .Values.initContainers.chroma.name }}
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ ((.Values.chroma | default dict).host) | default "rag-vectordb-chroma" }} {{ ((.Values.chroma | default dict).port) | default 8000 }}; do echo waiting for chroma; sleep 3; done"]
         {{- else if eq (.Values.global.vectorStore | default "chroma") "qdrant" }}
-        - name: wait-for-qdrant
+        - name: {{ .Values.initContainers.qdrant.name }}
           image: busybox:1.36
           command: ["sh", "-c", "until nc -z {{ ((.Values.qdrant | default dict).host) | default "rag-vectordb" }} {{ ((.Values.qdrant | default dict).port) | default 6333 }}; do echo waiting for qdrant; sleep 3; done"]
         {{- end }}
