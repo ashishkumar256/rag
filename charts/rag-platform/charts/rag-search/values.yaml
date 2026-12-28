@@ -1,4 +1,4 @@
-fullnameOverride: rag-search
+fullnameOverride: retrieval
 
 replicaCount: 1
 
