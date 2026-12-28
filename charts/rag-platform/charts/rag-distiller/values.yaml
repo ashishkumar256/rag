@@ -5,6 +5,8 @@ image:
   repository: ashishkumar256/rag-distiller
   tag: "1"
   pullPolicy: IfNotPresent
+global:
+  redisUrl: redis://rag-cache:6379/0
 service:
   type: NodePort
   port: 8000
