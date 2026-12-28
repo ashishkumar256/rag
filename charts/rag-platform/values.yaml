@@ -105,7 +105,7 @@ rag-distiller:
     port: 8000
     nodePort: 30804
   reranker:
-    model: BAAI/bge-reranker-base
+    model: BAAI/bge-reranker-base #BAAI/bge-reranker-v2-m3
 
 chroma:
   image:
