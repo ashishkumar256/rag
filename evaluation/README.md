@@ -1,11 +1,11 @@
 # RAG Evaluation
 
-Standalone evaluation tooling for the Runbook RAG API. It does not add dependencies to or modify the parser, chunker, embedder, distiller, or search services.
+Standalone evaluation tooling for the Runbook RAG API. It does not add dependencies to or modify the parser, chunker, embedder, distiller, or retrieval services.
 
 ## Workflow
 
 1. Maintain manually verified questions, reference answers, and expected PDF locations in `dataset/eks_questions.jsonl`.
-2. Collect answers and retrieved contexts from the **rag-search** API (`/ask`).
+2. Collect answers and retrieved contexts from the **retrieval** API (`/ask`).
 3. Score the collected responses with Ragas.
 4. Inspect the per-question JSON report, including retrieved chunks, rank, source matches, metric scores, and explanations.
 
@@ -45,11 +45,11 @@ pip install -r requirements.txt
 
 ## NodePort reference
 
-The evaluation client must call **rag-search**, not the parser, chunker, or embedder.
+The evaluation client must call **retrieval**, not the parser, chunker, or embedder.
 
 | Workload | NodePort | Purpose |
 |---|---:|---|
-| rag-search | `30800` | Ask questions and retrieve sources (evaluation target) |
+| retrieval | `30800` | Ask questions and retrieve sources (evaluation target) |
 | rag-parser | `30801` | PDF sync and extraction |
 | rag-chunker | `30802` | Text chunking and indexing orchestration |
 | rag-embedder | `30803` | Embedding and vector-store indexing |
@@ -59,7 +59,7 @@ The scripts default to `http://localhost:30800`. If your cluster is exposed on a
 
 ## Collect responses
 
-The RAG search API must be reachable at `http://localhost:30800`.
+The RAG retrieval API must be reachable at `http://localhost:30800`.
 
 ~~~bash
 python runner.py
@@ -89,7 +89,7 @@ python score.py
 
 By default, the scorer reads `runs/latest.jsonl` and writes the jq-friendly JSON report to `reports/latest_report.json`.
 
-**Automatic collection:** if `runs/latest.jsonl` does not exist, `score.py` first invokes `runner.py` using the same default search URL (`http://localhost:30800`), then starts Ragas scoring. The search API must be reachable.
+**Automatic collection:** if `runs/latest.jsonl` does not exist, `score.py` first invokes `runner.py` using the same default retrieval URL (`http://localhost:30800`), then starts Ragas scoring. The retrieval API must be reachable.
 
 To customize collection when the run file is missing:
 
