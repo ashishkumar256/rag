@@ -40,9 +40,9 @@ helm upgrade --install rag ./charts/rag-platform \
 
 | Service | NodePort |
 |---|---:|
-| Parser | 30800 |
-| Chunker | 30801 |
-| Retrieval API | 30802 |
+| Parser | 30801 |
+| Chunker | 30802 |
+| Retrieval API | 30800 |
 | Embedder | 30803 |
 | Distiller | 30804 |
 | Chroma HTTP (when selected) | 30632 |
