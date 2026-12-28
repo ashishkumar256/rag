@@ -3,8 +3,8 @@ fullnameOverride: retrieval
 replicaCount: 1
 
 image:
-  repository: ashishkumar256/rag-search
-  tag: "9"
+  repository: ashishkumar256/rag-retrieval
+  tag: "11"
   pullPolicy: IfNotPresent
 
 service:
