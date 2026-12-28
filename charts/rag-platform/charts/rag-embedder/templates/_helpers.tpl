@@ -1,3 +1,3 @@
 {{- define "rag-embedder.fullname" -}}
-{{- .Values.fullnameOverride | default "rag-embedder" -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
