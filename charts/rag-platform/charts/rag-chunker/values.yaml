@@ -1,4 +1,5 @@
 fullnameOverride: rag-chunker
+containerName: api
 replicaCount: 1
 image:
   repository: ashishkumar256/rag-chunker
