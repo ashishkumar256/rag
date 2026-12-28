@@ -1,4 +1,4 @@
-rag-search workload is deployed.
+retrieval workload is deployed.
 
 Kubernetes Service:
   kubectl port-forward svc/{{ .Values.service.name | default "retrieval" }} {{ .Values.service.port }}:{{ .Values.service.port }}
