@@ -30,6 +30,7 @@ rag-parser:
     port: 8000
     nodePort: 30801
   runbooks:
+    ref: master
     httpPort: 2020
   storage:
     accessMode: ReadWriteOnce
