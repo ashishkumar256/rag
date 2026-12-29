@@ -28,7 +28,11 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def ask(api_url: str, question: str, top_k: int, timeout: int) -> dict:
-    payload = json.dumps({"question": question, "top_k": top_k}).encode("utf-8")
+    payload = json.dumps({
+        "question": question,
+        "top_k": top_k,
+        "include_chunks": True,
+    }).encode("utf-8")
     request = Request(
         f"{api_url.rstrip('/')}/ask",
         data=payload,
