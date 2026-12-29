@@ -17,7 +17,7 @@ service:
 
 runbooks:
   repository: https://github.com/ashishkumar256/rag.git
-  ref: dev
+  ref: master
   period: 30s
   httpPort: 2020
   image: registry.k8s.io/git-sync/git-sync:v4.7.0
