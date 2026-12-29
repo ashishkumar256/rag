@@ -8,9 +8,9 @@ class AskRequest(BaseModel):
     generate_answer: bool = True
 
     @model_validator(mode="after")
-    def require_response_content(self):
-        if not self.generate_answer and not self.include_chunks:
-            raise ValueError("include_chunks must be true when generate_answer is false")
+    def include_chunks_without_answer(self):
+        if not self.generate_answer:
+            self.include_chunks = True
         return self
 
 
