@@ -164,13 +164,13 @@ def health():
     return health_ready()
 
 
-@app.post("/ask", response_model=AskResponse)
+@app.post("/ask", response_model=AskResponse, response_model_exclude_none=True)
 def ask(request: AskRequest):
     health_ready()
     request_id = str(uuid.uuid4())
     checkpoint("retrieval", request_id, "request", "in_progress")
     try:
-        requested_top_k = request.top_k or TOP_K
+        requested_top_k = request.top_k if request.top_k is not None else TOP_K
         candidate_limit = max(requested_top_k * 3, 15)
         retrieved = backend.retrieve(request.question, candidate_limit)
         if not retrieved:
@@ -192,41 +192,49 @@ def ask(request: AskRequest):
             metadata = doc.metadata if hasattr(doc, "metadata") else doc.meta
             metadata["reranker_score"] = float(item["reranker_score"])
         retrieved = retrieved[:requested_top_k]
-        answer = backend.generate_answer(request.question, retrieved)
-        sources = []
-        seen = set()
-        for doc in retrieved:
-            metadata = doc.metadata if hasattr(doc, "metadata") else doc.meta
-            content = doc.page_content if hasattr(doc, "page_content") else doc.content
-            chunk_index = metadata.get("chunk_index")
-            if chunk_index is None:
-                raise ValueError(
-                    "Retrieved chunk is missing chunk_index; re-run the chunker and embedder pipeline to rebuild the index"
+
+        answer = (
+            backend.generate_answer(request.question, retrieved)
+            if request.generate_answer
+            else None
+        )
+
+        sources = None
+        if request.include_chunks:
+            sources = []
+            seen = set()
+            for doc in retrieved:
+                metadata = doc.metadata if hasattr(doc, "metadata") else doc.meta
+                chunk_content = doc.page_content if hasattr(doc, "page_content") else doc.content
+                chunk_index = metadata.get("chunk_index")
+                if chunk_index is None:
+                    raise ValueError(
+                        "Retrieved chunk is missing chunk_index; re-run the chunker and embedder pipeline to rebuild the index"
+                    )
+                chunk_index = int(chunk_index)
+                corpus_index = metadata.get("corpus_index")
+                if corpus_index is None:
+                    raise ValueError(
+                        "Retrieved chunk is missing corpus_index; re-run ingestion to rebuild the index"
+                    )
+                corpus_index = int(corpus_index)
+                chunk_id = metadata.get("chunk_id") or (
+                    metadata.get("source_file"), chunk_index
                 )
-            chunk_index = int(chunk_index)
-            corpus_index = metadata.get("corpus_index")
-            if corpus_index is None:
-                raise ValueError(
-                    "Retrieved chunk is missing corpus_index; re-run ingestion to rebuild the index"
-                )
-            corpus_index = int(corpus_index)
-            chunk_id = metadata.get("chunk_id") or (
-                metadata.get("source_file"), chunk_index
-            )
-            if chunk_id not in seen:
-                seen.add(chunk_id)
-                sources.append(Source(
-                    file=metadata.get("source_file") or "unknown.pdf",
-                    page_index=int(metadata.get("page", 0)),
-                    chunk_index=chunk_index,
-                    corpus_index=corpus_index,
-                    text=content,
-                    vector_score=round(float(metadata["vector_score"]), 6) if metadata.get("vector_score") is not None else None,
-                    bm25_score=round(float(metadata["bm25_score"]), 6) if metadata.get("bm25_score") is not None else None,
-                    rrf_score=round(float(metadata["rrf_score"]), 6) if metadata.get("rrf_score") is not None else None,
-                    reranker_score=round(float(metadata["reranker_score"]), 6) if metadata.get("reranker_score") is not None else None,
-                ))
-        checkpoint("retrieval", request_id, "request", "completed", sources=len(sources))
+                if chunk_id not in seen:
+                    seen.add(chunk_id)
+                    sources.append(Source(
+                        file=metadata.get("source_file") or "unknown.pdf",
+                        page_index=int(metadata.get("page", 0)),
+                        chunk_index=chunk_index,
+                        corpus_index=corpus_index,
+                        text=chunk_content,
+                        vector_score=round(float(metadata["vector_score"]), 6) if metadata.get("vector_score") is not None else None,
+                        bm25_score=round(float(metadata["bm25_score"]), 6) if metadata.get("bm25_score") is not None else None,
+                        rrf_score=round(float(metadata["rrf_score"]), 6) if metadata.get("rrf_score") is not None else None,
+                        reranker_score=round(float(metadata["reranker_score"]), 6) if metadata.get("reranker_score") is not None else None,
+                    ))
+        checkpoint("retrieval", request_id, "request", "completed", sources=len(sources or []))
         return AskResponse(answer=answer, sources=sources)
     except HTTPException as exc:
         checkpoint("retrieval", request_id, "request", "failed", error=str(exc.detail))
